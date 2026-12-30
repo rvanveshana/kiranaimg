@@ -1,5 +1,9 @@
 # KiranaIMG — Native RAW/EXIF Parser, Perceptual Hashing & 16-Bit Studio Color Engine
 
+[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-14b8a6.svg)](https://rvanveshana.github.io/kiranaimg/) [![Sponsor: RV Anveshana](https://img.shields.io/badge/sponsor-RV%20Anveshana-8b5cf6.svg)](https://rvanveshana.com)
+
+**Author:** Ravikirana Byadarahalli · **Sponsor:** [RV Anveshana](https://rvanveshana.com) · **[Documentation & API Reference](https://rvanveshana.github.io/kiranaimg/)**
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Engine: Pure Zig + 16-bit Linear](https://img.shields.io/badge/Color-16--bit%20Linear%20%2B%2033%C2%B3%20LUT-f59e0b.svg)](docs/architecture.md)
 [![Runtime: KiranaLang VM + AOT](https://img.shields.io/badge/KiranaLang-VM%20%2B%20Native%20AOT-10b981.svg)](https://rvanveshana.github.io/kiranalang/)
@@ -87,3 +91,12 @@ kirana run tests/kiranaimg_test.krn
 ## Part of the KiranaLang Official Ecosystem
 
 - [KiranaLang](https://github.com/rvanveshana/kiranalang) · [KiranaUI](https://github.com/rvanveshana/kiranaui) · [KiranaDB](https://github.com/rvanveshana/kiranadb) · [KiranaONNX](https://github.com/rvanveshana/kiranaonnx) · [KiranaVec](https://github.com/rvanveshana/kiranavec) · [kproc](https://github.com/rvanveshana/kproc)
+
+---
+
+## Documentation, Author & Sponsor
+
+- **Documentation & API Reference**: [https://rvanveshana.github.io/kiranaimg/](https://rvanveshana.github.io/kiranaimg/)
+- **Author**: Ravikirana Byadarahalli
+- **Sponsored by**: **[RV Anveshana](https://rvanveshana.com)** ([https://rvanveshana.com](https://rvanveshana.com))
+- **License**: MIT
