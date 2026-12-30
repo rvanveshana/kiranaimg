@@ -67,6 +67,8 @@ pub fn resizeAreaRgba(allocator: std.mem.Allocator, src: []const u8, sw: usize, 
 
     const sx_step: f32 = @as(f32, @floatFromInt(sw)) / @as(f32, @floatFromInt(dw));
     const sy_step: f32 = @as(f32, @floatFromInt(sh)) / @as(f32, @floatFromInt(dh));
+    const sub_x: usize = @max(1, @as(usize, @intFromFloat(sx_step)) / 3);
+    const sub_y: usize = @max(1, @as(usize, @intFromFloat(sy_step)) / 3);
 
     for (0..dh) |dy| {
         const y0: usize = @min(sh - 1, @as(usize, @intFromFloat(@as(f32, @floatFromInt(dy)) * sy_step)));
@@ -77,10 +79,10 @@ pub fn resizeAreaRgba(allocator: std.mem.Allocator, src: []const u8, sw: usize, 
             var acc: @Vector(4, u32) = .{ 0, 0, 0, 0 };
             var count: u32 = 0;
             var sy = y0;
-            while (sy < y1) : (sy += 1) {
+            while (sy < y1) : (sy += sub_y) {
                 const row_off = sy * sw * 4;
                 var sx = x0;
-                while (sx < x1) : (sx += 1) {
+                while (sx < x1) : (sx += sub_x) {
                     const o = row_off + sx * 4;
                     acc += .{ src[o], src[o + 1], src[o + 2], src[o + 3] };
                     count += 1;
