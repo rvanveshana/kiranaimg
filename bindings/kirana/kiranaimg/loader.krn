@@ -1,0 +1,30 @@
+# kirana: language=en
+# kiranaimg/loader.krn — Automatic cross-OS native kiranaimg library discovery.
+
+from kirana.ffi import open as ffi_open
+
+def load_native(explicit_path: str = "") -> int:
+    candidates = []
+    if explicit_path != "":
+        candidates.append(explicit_path)
+    env_p = __kirana_env("KIRANAIMG_LIB")
+    if env_p != none and str(env_p) != "":
+        candidates.append(str(env_p))
+    candidates.append("kiranaimg.dll")
+    candidates.append("zig-out/bin/kiranaimg.dll")
+    candidates.append("../kiranaimg/zig-out/bin/kiranaimg.dll")
+    candidates.append("../../kiranaimg/zig-out/bin/kiranaimg.dll")
+    candidates.append("bin/kiranaimg.dll")
+    candidates.append("libkiranaimg.so")
+    candidates.append("zig-out/lib/libkiranaimg.so")
+    candidates.append("libkiranaimg.dylib")
+    candidates.append("zig-out/lib/libkiranaimg.dylib")
+
+    for path in candidates:
+        try:
+            lib = ffi_open(path)
+            if lib >= 0:
+                return lib
+        except:
+            pass
+    raise "KiranaIMG: could not locate kiranaimg shared library (place kiranaimg.dll next to the executable or in zig-out/bin/)"

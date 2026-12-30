@@ -1,0 +1,114 @@
+# kirana: language=en
+# kiranaimg.krn — Universal RAW/EXIF, SIMD Decode/Resize, Quality & 16-bit Studio Engine.
+
+from kirana.ffi import (
+    ptr_is_null, ptr_release, call_cstr_0, call_ptr_0, call_void_ptr,
+    call_ptr_i64, call_ptr_i64_i64, call_ptr_cstr_i64, call_ptr_i64_cstr_i64,
+    call_ptr_i64_cstr_ret, call_ptr_cstr_ret, call_ptr_buf_i64,
+    call_ptr_i64_buf_i64, call_ptr_i64_f64_ret
+)
+from kirana.buffers import alloc, bytes_alloc
+from kirana.json import encode as json_encode, decode as json_decode
+from kiranaimg.loader import load_native
+
+class ImageContext:
+    def __init__(lib_path: str = ""):
+        self.lib = load_native(lib_path)
+        self.handle = call_ptr_0(self.lib, "kimg_ctx_create")
+        if ptr_is_null(self.handle):
+            raise "KiranaIMG: failed to allocate image context"
+        self.closed = false
+
+    def version() -> str:
+        return call_cstr_0(self.lib, "kimg_version")
+
+    def last_error() -> str:
+        return call_ptr_cstr_ret(self.lib, "kimg_ctx_last_error", self.handle)
+
+    def probe_exif(path: str) -> dict:
+        return _probe_sync(self, path)
+
+    def decode(path: str, max_dim: int = 0) -> int:
+        rc = call_ptr_i64_cstr_i64(self.lib, "kimg_decode", self.handle, max_dim, path)
+        if rc < 0:
+            raise "KiranaIMG decode failed for " + path + ": " + self.last_error()
+        return rc
+
+    def set_rgba(width: int, height: int, rgba_buf) -> int:
+        rc = call_ptr_i64_i64(self.lib, "kimg_set_dims", self.handle, width, height)
+        if rc < 0:
+            raise "KiranaIMG set_dims failed"
+        return call_ptr_buf_i64(self.lib, "kimg_load_rgba", self.handle, rgba_buf)
+
+    def width() -> int:
+        return call_ptr_i64(self.lib, "kimg_width", self.handle)
+
+    def height() -> int:
+        return call_ptr_i64(self.lib, "kimg_height", self.handle)
+
+    def copy_rgba():
+        w = self.width()
+        h = self.height()
+        buf = bytes_alloc(w * h * 4)
+        call_ptr_buf_i64(self.lib, "kimg_copy_rgba", self.handle, buf)
+        return buf
+
+    def to_tensor_f32(target_size: int = 224):
+        buf = alloc("f32", 3 * target_size * target_size)
+        rc = call_ptr_i64_buf_i64(self.lib, "kimg_to_tensor_f32", self.handle, target_size, buf)
+        if rc < 0:
+            raise "KiranaIMG to_tensor_f32 failed"
+        return buf
+
+    def phash_hex() -> str:
+        return call_ptr_cstr_ret(self.lib, "kimg_phash_hex", self.handle)
+
+    def dhash_hex() -> str:
+        return call_ptr_cstr_ret(self.lib, "kimg_dhash_hex", self.handle)
+
+    def sharpness(x: int = 0, y: int = 0, w: int = 0, h: int = 0) -> float:
+        packed = 0
+        if w > 0 and h > 0:
+            packed = x * 8589934592 + y * 4194304 + w * 2048 + h
+        return call_ptr_i64_f64_ret(self.lib, "kimg_sharpness_roi", self.handle, packed)
+
+    def analyze_scene(iso_hint: int = 0) -> dict:
+        txt = call_ptr_i64_cstr_ret(self.lib, "kimg_analyze_scene_json", self.handle, iso_hint)
+        return json_decode(txt)
+
+    def histogram_rgba():
+        buf = alloc("i32", 1024)
+        call_ptr_buf_i64(self.lib, "kimg_histogram_u32", self.handle, buf)
+        return buf
+
+    def apply_recipe(recipe: dict) -> int:
+        return call_ptr_cstr_i64(self.lib, "kimg_apply_recipe_json", self.handle, json_encode(recipe))
+
+    def apply_lut3d(lut_f32_buf) -> int:
+        return call_ptr_buf_i64(self.lib, "kimg_apply_lut3d", self.handle, lut_f32_buf)
+
+    def apply_look(look_name: str, strength_pct: int = 80) -> int:
+        return call_ptr_i64_cstr_i64(self.lib, "kimg_apply_look", self.handle, strength_pct, look_name)
+
+    def save_png(path: str) -> int:
+        return call_ptr_cstr_i64(self.lib, "kimg_save_png", self.handle, path)
+
+    def save_jpg(path: str, quality: int = 94) -> int:
+        return call_ptr_i64_cstr_i64(self.lib, "kimg_save_jpg", self.handle, quality, path)
+
+    def close():
+        if not self.closed:
+            call_void_ptr(self.lib, "kimg_ctx_destroy", self.handle)
+            ptr_release(self.handle)
+            self.closed = true
+        return none
+
+def _probe_sync(ctx: ImageContext, path: str) -> dict:
+    rc = call_ptr_cstr_i64(ctx.lib, "kimg_probe_into", ctx.handle, path)
+    if rc < 0:
+        return {}
+    txt = call_ptr_cstr_ret(ctx.lib, "kimg_probe_result", ctx.handle)
+    return json_decode(txt)
+
+def create_image_context(lib_path: str = "") -> ImageContext:
+    return ImageContext(lib_path)

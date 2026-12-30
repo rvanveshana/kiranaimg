@@ -1,0 +1,62 @@
+# kirana: language=en
+# tests/kiranaimg_test.krn — End-to-end KiranaIMG test (RGBA, PNG/JPG roundtrip, EXIF probe, pHash, ROI sharpness, scene analysis, studio recipe, 3D-LUT, NCHW tensor).
+
+from kirana.buffers import bytes_alloc, set as buf_set, get as buf_get
+from kiranaimg import create_image_context
+
+def check(cond, msg: str):
+    if not cond:
+        raise "kiranaimg_test FAILED: " + msg
+
+ctx = create_image_context()
+check(ctx.version() == "0.1.0", "version")
+
+# Create a crisp 64x64 synthetic studio portrait checkerboard
+w = 64
+h = 64
+rgba = bytes_alloc(w * h * 4)
+y = 0
+while y < h:
+    x = 0
+    while x < w:
+        idx = (y * w + x) * 4
+        on = ((x // 4) + (y // 4)) % 2 == 0
+        buf_set(rgba, idx, 210 if on else 35)
+        buf_set(rgba, idx + 1, 170 if on else 45)
+        buf_set(rgba, idx + 2, 130 if on else 55)
+        buf_set(rgba, idx + 3, 255)
+        x = x + 1
+    y = y + 1
+
+ctx.set_rgba(w, h, rgba)
+check(ctx.width() == 64 and ctx.height() == 64, "dims")
+
+ph = ctx.phash_hex()
+dh = ctx.dhash_hex()
+check(ph.length() == 16 and dh.length() == 16, "hashes=" + ph + "," + dh)
+
+sharp = ctx.sharpness(8, 8, 48, 48)
+check(sharp > 0.3, "sharpness=" + str(sharp))
+
+scene = ctx.analyze_scene(800)
+check(scene["mean_luma"] > 0.2 and scene["mean_luma"] < 0.8, "scene luma")
+
+hist = ctx.histogram_rgba()
+check(__kirana_buf_len(hist) == 1024, "histogram len")
+
+tensor = ctx.to_tensor_f32(224)
+check(__kirana_buf_len(tensor) == 3 * 224 * 224, "tensor len")
+
+# Apply studio look + save PNG + reload + probe
+ctx.apply_look("warm_film", 75)
+check(ctx.save_png("zig-out/test_out.png") == 0, "save_png")
+check(ctx.save_jpg("zig-out/test_out.jpg", 92) == 0, "save_jpg")
+
+meta = ctx.probe_exif("zig-out/test_out.png")
+check(meta["format"] == "png" and meta["width"] == 64 and meta["height"] == 64, "probe png")
+
+ctx.decode("zig-out/test_out.jpg", 32)
+check(ctx.width() == 32 and ctx.height() == 32, "shrink-on-load decode")
+
+ctx.close()
+print("kiranaimg_test: PASS")

@@ -1,0 +1,8 @@
+zig-out/
+.zig-cache/
+*.exe
+*.pdb
+*.lib
+*.png
+*.jpg
+.idea/
