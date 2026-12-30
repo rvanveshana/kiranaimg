@@ -1,5 +1,9 @@
 # kirana: language=en
-# kiranaimg.krn — Universal RAW/EXIF, SIMD Decode/Resize, Quality & 16-bit Studio Engine.
+## kiranaimg — Universal RAW/EXIF, SIMD Decode/Resize, Quality & 16-bit Studio Grading Engine.
+##
+## Decodes JPEG, PNG, BMP, and camera RAW formats (CR3, CR2, NEF, ARW, DNG, RAF, ORF, RW2),
+## computes perceptual hashes, Laplacian sharpness, scene analysis, RGB histograms,
+## and applies real-time 16-bit studio color grading recipes.
 
 from kirana.ffi import (
     ptr_is_null, ptr_release, call_cstr_0, call_ptr_0, call_void_ptr,

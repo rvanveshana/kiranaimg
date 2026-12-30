@@ -10,3 +10,5 @@ zig-out/
 .kirana/
 dist/
 
+
+site/

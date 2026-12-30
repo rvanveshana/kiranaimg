@@ -1,0 +1,14 @@
+﻿{
+  "name": "KiranaIMG",
+  "version": "v0.1.0",
+  "versions": ["v0.1.0", "latest"],
+  "description": "Universal RAW/EXIF, SIMD Image Decode/Resize & 16-bit Studio Grading Engine.",
+  "repoUrl": "https://github.com/rvanveshana/kiranaimg",
+  "baseUrl": "https://rvanveshana.github.io/kiranaimg",
+  "docsDir": "docs",
+  "sources": ["lib"],
+  "outDir": "site",
+  "accent": "#8b5cf6",
+  "customCssPath": "",
+  "customFooterHtml": "KiranaIMG · Built with KiranaDoc"
+}
