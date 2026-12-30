@@ -11,13 +11,19 @@ def load_native(explicit_path: str = "") -> int:
     if env_p != none and str(env_p) != "":
         candidates.append(str(env_p))
     candidates.append("kiranaimg.dll")
+    candidates.append("dist/lib/kiranaimg.dll")
+    candidates.append("dist/kiranaimg.dll")
+    candidates.append(".kirana/deps/kiranaimg.dll")
     candidates.append("zig-out/bin/kiranaimg.dll")
+    candidates.append("../kiranaimg/dist/lib/kiranaimg.dll")
     candidates.append("../kiranaimg/zig-out/bin/kiranaimg.dll")
     candidates.append("../../kiranaimg/zig-out/bin/kiranaimg.dll")
     candidates.append("bin/kiranaimg.dll")
     candidates.append("libkiranaimg.so")
+    candidates.append("dist/lib/libkiranaimg.so")
     candidates.append("zig-out/lib/libkiranaimg.so")
     candidates.append("libkiranaimg.dylib")
+    candidates.append("dist/lib/libkiranaimg.dylib")
     candidates.append("zig-out/lib/libkiranaimg.dylib")
 
     for path in candidates:

@@ -6,3 +6,7 @@ zig-out/
 *.png
 *.jpg
 .idea/
+
+.kirana/
+dist/
+
