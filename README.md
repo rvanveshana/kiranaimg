@@ -73,7 +73,7 @@ ctx.close()
 | Guide | Description |
 | :--- | :--- |
 | [Architecture & Color Science](docs/architecture.md) | Single-pass RAW parser, shrink-on-load math, Tenengrad sharpness, 16-bit linear grading, tetrahedral 3D-LUTs |
-| [Complete API Reference](docs/api-reference.md) | Every `ImageContext` method, JSON schemas, buffer layouts, and C-ABI signatures |
+| [Complete API Reference](https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg/) | Every `ImageContext` method, JSON schemas, buffer layouts, and C-ABI signatures |
 | [Use Cases & Advantages](docs/use-cases-and-advantages.md) | Photo culling studios, local AI vision pipelines, batch RAW processors, and polyglot C-ABI reuse |
 
 ---

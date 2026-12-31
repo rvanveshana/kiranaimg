@@ -1,9 +1,9 @@
 # kirana: language=en
-## kiranaimg — Universal RAW/EXIF, SIMD Decode/Resize, Quality & 16-bit Studio Grading Engine.
+## kiranaimg — Universal RAW/EXIF, Shrink-on-Load Decode, Perceptual Hashing & 16-Bit Studio Grading Engine.
 ##
-## Decodes JPEG, PNG, BMP, and camera RAW formats (CR3, CR2, NEF, ARW, DNG, RAF, ORF, RW2),
-## computes perceptual hashes, Laplacian sharpness, scene analysis, RGB histograms,
-## and applies real-time 16-bit studio color grading recipes.
+## Provides `ImageContext` for high-speed JPEG/PNG/BMP and camera RAW (`CR3`, `CR2`, `NEF`, `ARW`,
+## `DNG`, `RAF`, `ORF`, `RW2`) metadata inspection, bilinear thumbnailing, perceptual hashing,
+## sharpness scoring, ONNX tensor preparation, and 16-bit linear studio color grading.
 
 from kirana.ffi import (
     ptr_is_null, ptr_release, call_cstr_0, call_ptr_0, call_void_ptr,
@@ -15,7 +15,13 @@ from kirana.buffers import alloc, bytes_alloc
 from kirana.json import encode as json_encode, decode as json_decode
 from kiranaimg.loader import load_native
 
+## Stateful native imaging session holding the decoded RGBA/16-bit working buffer.
+## Reuse a single `ImageContext` across batch loops and call `close()` when finished
+## to keep peak memory flat and deterministic.
 class ImageContext:
+    ## Allocates a new native `ImageContext` handle.
+    ## @param lib_path: Optional explicit path to `kiranaimg.dll` / `libkiranaimg.so` (auto-discovered when empty).
+    ## @raises RuntimeError: If the native imaging context cannot be allocated.
     def __init__(lib_path: str = ""):
         self.lib = load_native(lib_path)
         self.handle = call_ptr_0(self.lib, "kimg_ctx_create")
@@ -23,33 +29,68 @@ class ImageContext:
             raise "KiranaIMG: failed to allocate image context"
         self.closed = false
 
+    ## Returns the semantic version string of the loaded native KiranaIMG engine.
+    ## @returns Version string such as `"0.1.0"`.
     def version() -> str:
         return call_cstr_0(self.lib, "kimg_version")
 
+    ## Returns the most recent diagnostic error message recorded on this context.
+    ## @returns Human-readable error string, or `""` if no error occurred.
     def last_error() -> str:
         return call_ptr_cstr_ret(self.lib, "kimg_ctx_last_error", self.handle)
 
+    ## Inspects EXIF and RAW camera metadata in sub-millisecond time without decoding full pixels.
+    ## Supports JPEG, PNG, CR3, CR2, NEF, ARW, DNG, RAF, ORF, and RW2 files.
+    ## @param path: Path to the source image or camera RAW file.
+    ## @returns Dictionary containing keys such as `camera_model`, `iso`, `f_number`, `focal_mm`, `date_taken`, and `orientation`.
+    ## @example
+    ## ```kirana
+    ## meta = ctx.probe_exif("hampi_trip.CR3")
+    ## print("ISO:", meta["iso"], "Focal:", meta["focal_mm"])
+    ## ```
     def probe_exif(path: str) -> dict:
         return _probe_sync(self, path)
 
+    ## Decodes a JPEG, PNG, BMP, or camera RAW preview into the context's RGBA buffer with automatic EXIF orientation.
+    ## Pass `max_dim` (e.g., `360` or `960`) to shrink on load and avoid full-resolution memory spikes.
+    ## @param path: Path to the image file.
+    ## @param max_dim: Maximum output width/height in pixels (`0` decodes full native resolution).
+    ## @returns `0` on success.
+    ## @raises RuntimeError: If the file cannot be read or decoded.
+    ## @example
+    ## ```kirana
+    ## ctx.decode("hampi_original.jpg", 960)
+    ## print(ctx.width(), "x", ctx.height())
+    ## ```
     def decode(path: str, max_dim: int = 0) -> int:
         rc = call_ptr_i64_cstr_i64(self.lib, "kimg_decode", self.handle, max_dim, path)
         if rc < 0:
             raise "KiranaIMG decode failed for " + path + ": " + self.last_error()
         return rc
 
+    ## Loads raw packed 8-bit `RGBA` pixels directly from a `kirana.buffers` byte buffer into this context.
+    ## @param width: Image width in pixels.
+    ## @param height: Image height in pixels.
+    ## @param rgba_buf: Contiguous `u8` buffer of length `width * height * 4`.
+    ## @returns `0` on success.
     def set_rgba(width: int, height: int, rgba_buf) -> int:
         rc = call_ptr_i64_i64(self.lib, "kimg_set_dims", self.handle, width, height)
         if rc < 0:
             raise "KiranaIMG set_dims failed"
         return call_ptr_buf_i64(self.lib, "kimg_load_rgba", self.handle, rgba_buf)
 
+    ## Returns the current decoded image width in pixels.
+    ## @returns Width in pixels (`0` if nothing is decoded yet).
     def width() -> int:
         return call_ptr_i64(self.lib, "kimg_width", self.handle)
 
+    ## Returns the current decoded image height in pixels.
+    ## @returns Height in pixels (`0` if nothing is decoded yet).
     def height() -> int:
         return call_ptr_i64(self.lib, "kimg_height", self.handle)
 
+    ## Copies the active RGBA image pixels into a new `kirana.buffers` byte buffer ready for `KiranaUI` display.
+    ## @returns Contiguous `u8` RGBA buffer of size `width() * height() * 4`.
     def copy_rgba():
         w = self.width()
         h = self.height()
@@ -57,6 +98,13 @@ class ImageContext:
         call_ptr_buf_i64(self.lib, "kimg_copy_rgba", self.handle, buf)
         return buf
 
+    ## Converts the current image into a letterboxed, normalized `NCHW f32` tensor for `KiranaONNX` vision models.
+    ## @param target_size: Square spatial dimension (default `224` for CLIP / ResNet / ViT).
+    ## @returns Contiguous `f32` buffer of length `3 * target_size * target_size`.
+    ## @example
+    ## ```kirana
+    ## tensor = ctx.to_tensor_f32(224)
+    ## ```
     def to_tensor_f32(target_size: int = 224):
         buf = alloc("f32", 3 * target_size * target_size)
         rc = call_ptr_i64_buf_i64(self.lib, "kimg_to_tensor_f32", self.handle, target_size, buf)
@@ -64,42 +112,81 @@ class ImageContext:
             raise "KiranaIMG to_tensor_f32 failed"
         return buf
 
+    ## Computes a 64-bit DCT perceptual hash (`pHash64`) resistant to resizing and compression.
+    ## Pair with `KiranaVec.hamming_hex()` to detect near-duplicate bursts.
+    ## @returns 16-character lowercase hexadecimal hash string.
     def phash_hex() -> str:
         return call_ptr_cstr_ret(self.lib, "kimg_phash_hex", self.handle)
 
+    ## Computes a fast 64-bit horizontal gradient difference hash (`dHash64`).
+    ## @returns 16-character lowercase hexadecimal hash string.
     def dhash_hex() -> str:
         return call_ptr_cstr_ret(self.lib, "kimg_dhash_hex", self.handle)
 
+    ## Scores focus sharpness using a Tenengrad/Laplacian variance metric across the full frame or an optional eye/face ROI.
+    ## @param x: Region-of-interest left coordinate (`0` for full image).
+    ## @param y: Region-of-interest top coordinate (`0` for full image).
+    ## @param w: Region-of-interest width (`0` for full image).
+    ## @param h: Region-of-interest height (`0` for full image).
+    ## @returns Normalized sharpness score (`float`; higher values indicate sharper focus).
     def sharpness(x: int = 0, y: int = 0, w: int = 0, h: int = 0) -> float:
         packed = 0
         if w > 0 and h > 0:
             packed = x * 8589934592 + y * 4194304 + w * 2048 + h
         return call_ptr_i64_f64_ret(self.lib, "kimg_sharpness_roi", self.handle, packed)
 
+    ## Analyzes luminance distribution, shadow/highlight clipping, backlit score, and white-balance gains.
+    ## @param iso_hint: Camera ISO value from EXIF (`0` if unknown) for noise-floor estimation.
+    ## @returns Dictionary containing `mean_luma`, `shadow_clip_pct`, `highlight_clip_pct`, `backlit_score`, `wb_r_gain`, `wb_b_gain`, `suggested_ev`, `suggested_shadows`, and `suggested_highlights`.
     def analyze_scene(iso_hint: int = 0) -> dict:
         txt = call_ptr_i64_cstr_ret(self.lib, "kimg_analyze_scene_json", self.handle, iso_hint)
         return json_decode(txt)
 
+    ## Computes 256-bin histograms for Red, Green, Blue, and Luminance channels (`4 * 256 = 1024` bins).
+    ## @returns Contiguous `i32` buffer of length `1024`.
     def histogram_rgba():
         buf = alloc("i32", 1024)
         call_ptr_buf_i64(self.lib, "kimg_histogram_u32", self.handle, buf)
         return buf
 
+    ## Applies a 16-bit linear-light studio color grading recipe in place.
+    ## @param recipe: Dictionary with optional keys `exposure`, `shadows`, `highlights`, `contrast`, `warmth`, `tint`, `vibrance`, and `skin_polish`.
+    ## @returns `0` on success.
+    ## @example
+    ## ```kirana
+    ## ctx.apply_recipe({"exposure": 0.55, "shadows": 0.50, "highlights": -0.35, "vibrance": 0.25})
+    ## ```
     def apply_recipe(recipe: dict) -> int:
         return call_ptr_cstr_i64(self.lib, "kimg_apply_recipe_json", self.handle, json_encode(recipe))
 
+    ## Applies a custom `33 x 33 x 33` RGB `f32` 3D lookup table via tetrahedral interpolation.
+    ## @param lut_f32_buf: Contiguous `f32` buffer containing `33 * 33 * 33 * 3` floats.
+    ## @returns `0` on success.
     def apply_lut3d(lut_f32_buf) -> int:
         return call_ptr_buf_i64(self.lib, "kimg_apply_lut3d", self.handle, lut_f32_buf)
 
+    ## Applies a named built-in studio color grading look preset (e.g., `"cinematic_teal_orange"`, `"editorial_warm"`, `"monochrome_silver"`).
+    ## @param look_name: Preset identifier string.
+    ## @param strength_pct: Blend intensity from `0` to `100` (default `80`).
+    ## @returns `0` on success.
     def apply_look(look_name: str, strength_pct: int = 80) -> int:
         return call_ptr_i64_cstr_i64(self.lib, "kimg_apply_look", self.handle, strength_pct, look_name)
 
+    ## Encodes and writes the current working image as a lossless PNG file.
+    ## @param path: Destination `.png` file path.
+    ## @returns `0` on success.
     def save_png(path: str) -> int:
         return call_ptr_cstr_i64(self.lib, "kimg_save_png", self.handle, path)
 
+    ## Encodes and writes the current working image as a high-quality baseline JPEG file.
+    ## @param path: Destination `.jpg` file path.
+    ## @param quality: JPEG quality from `1` to `100` (default `94`).
+    ## @returns `0` on success.
     def save_jpg(path: str, quality: int = 94) -> int:
         return call_ptr_i64_cstr_i64(self.lib, "kimg_save_jpg", self.handle, quality, path)
 
+    ## Deterministically frees the native imaging context and all working pixel buffers.
+    ## Safe to call multiple times.
     def close():
         if not self.closed:
             call_void_ptr(self.lib, "kimg_ctx_destroy", self.handle)
@@ -114,5 +201,15 @@ def _probe_sync(ctx: ImageContext, path: str) -> dict:
     txt = call_ptr_cstr_ret(ctx.lib, "kimg_probe_result", ctx.handle)
     return json_decode(txt)
 
+## Factory helper creating a ready-to-use `ImageContext`.
+## @param lib_path: Optional explicit native library path (leave empty for automatic discovery).
+## @returns Newly allocated `ImageContext` instance.
+## @example
+## ```kirana
+## from kiranaimg import create_image_context
+## ctx = create_image_context()
+## ctx.decode("hampi_original.jpg", 960)
+## ctx.close()
+## ```
 def create_image_context(lib_path: str = "") -> ImageContext:
     return ImageContext(lib_path)
