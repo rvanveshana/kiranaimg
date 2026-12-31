@@ -6,14 +6,17 @@
                      "v0.1"
                  ],
     "versionGranularity":  "minor",
-    "description":  "Native RAW/EXIF parser, perceptual hashing \u0026 16-bit studio color engine for KiranaLang.",
+    "description":  "Universal RAW/EXIF parser, perceptual hashing, and 16-bit studio color grading for KiranaLang.",
+    "author":  "Ravikirana Byadarahalli",
+    "sponsorName":  "RV Anveshana",
+    "sponsorUrl":  "https://rvanveshana.com",
     "repoUrl":  "https://github.com/rvanveshana/kiranaimg",
     "baseUrl":  "https://rvanveshana.github.io/kiranaimg",
     "docsDir":  "docs",
+    "assetsDir":  "docs/assets",
     "sources":  [
                     "lib"
                 ],
     "outDir":  "site",
-    "accent":  "#f59e0b",
-    "customFooterHtml":  "Built with KiranaDoc \u0026middot; Author: Ravikirana Byadarahalli \u0026middot; Sponsored by \u003ca href=\"https://rvanveshana.com\" target=\"_blank\" rel=\"noopener\"\u003eRV Anveshana\u003c/a\u003e"
+    "accent":  "#f59e0b"
 }

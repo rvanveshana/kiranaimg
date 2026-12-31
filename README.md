@@ -4,11 +4,13 @@
 
 **Author:** Ravikirana Byadarahalli · **Sponsor:** [RV Anveshana](https://rvanveshana.com) · **[Documentation & API Reference](https://rvanveshana.github.io/kiranaimg/)**
 
+![KiranaIMG 16-Bit Studio Grading on Hampi Vittala Temple, Karnataka](docs/assets/hampi_exposure_shadows.jpg)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Engine: Pure Zig + 16-bit Linear](https://img.shields.io/badge/Color-16--bit%20Linear%20%2B%2033%C2%B3%20LUT-f59e0b.svg)](docs/architecture.md)
+[![Color: 16-bit Linear + 33^3 LUT](https://img.shields.io/badge/Color-16--bit%20Linear%20%2B%2033%C2%B3%20LUT-f59e0b.svg)](docs/architecture.md)
 [![Runtime: KiranaLang VM + AOT](https://img.shields.io/badge/KiranaLang-VM%20%2B%20Native%20AOT-10b981.svg)](https://rvanveshana.github.io/kiranalang/)
 
-**KiranaIMG** is a compact (~528 KB), zero-external-dependency native imaging library written in Zig for **KiranaLang** (and reusable via C ABI from Python, C, and Rust). It unifies **sub-millisecond universal RAW/EXIF extraction**, **shrink-on-load decoding**, **perceptual hashing & sharpness scoring**, **ONNX tensor preparation**, and a **16-bit linear-light Studio Color Grading + 33³ Tetrahedral 3D-LUT + Frequency-Separation skin retouch engine**.
+**KiranaIMG** is a compact (~528 KB), zero-external-dependency native imaging library built for **KiranaLang** (with a compact native core, reusable via C ABI) (and reusable via C ABI from Python, C, and Rust). It unifies **sub-millisecond universal RAW/EXIF extraction**, **shrink-on-load decoding**, **perceptual hashing & sharpness scoring**, **ONNX tensor preparation**, and a **16-bit linear-light Studio Color Grading + 33³ Tetrahedral 3D-LUT + Frequency-Separation skin retouch engine**.
 
 ---
 
