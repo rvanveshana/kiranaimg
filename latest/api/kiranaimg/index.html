@@ -39,7 +39,7 @@ sharpness scoring, ONNX tensor preparation, and 16-bit linear studio color gradi
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>__init__</strong>(<span class="args">lib_path: str = &quot;&quot;</span>)</div>
 <div class="kdoc-summary"><p>Allocates a new native <code>ImageContext</code> handle.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>lib_path</code></td><td>Optional explicit path to `kiranaimg.dll` / `libkiranaimg.so` (auto-discovered when empty).</td></tr>
+<tr><td><code>lib_path</code></td><td>Optional explicit path to <code>kiranaimg.dll</code> / <code>libkiranaimg.so</code> (auto-discovered when empty).</td></tr>
 </tbody></table></div></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If the native imaging context cannot be allocated.</li>
@@ -48,12 +48,12 @@ sharpness scoring, ONNX tensor preparation, and 16-bit linear studio color gradi
 <div class="method-item" id="ImageContext.version">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>version</strong>(<span class="args"></span>) <span class="arr">-&gt;</span> <span class="ty">str</span></div>
 <div class="kdoc-summary"><p>Returns the semantic version string of the loaded native KiranaIMG engine.</p></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Version string such as `&quot;0.1.0&quot;`.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Version string such as <code>&quot;0.1.0&quot;</code>.</span></div>
 </div>
 <div class="method-item" id="ImageContext.last_error">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>last_error</strong>(<span class="args"></span>) <span class="arr">-&gt;</span> <span class="ty">str</span></div>
 <div class="kdoc-summary"><p>Returns the most recent diagnostic error message recorded on this context.</p></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Human-readable error string, or `&quot;&quot;` if no error occurred.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Human-readable error string, or <code>&quot;&quot;</code> if no error occurred.</span></div>
 </div>
 <div class="method-item" id="ImageContext.probe_exif">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>probe_exif</strong>(<span class="args">path: str</span>) <span class="arr">-&gt;</span> <span class="ty">dict</span></div>
@@ -62,7 +62,7 @@ sharpness scoring, ONNX tensor preparation, and 16-bit linear studio color gradi
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
 <tr><td><code>path</code></td><td>Path to the source image or camera RAW file.</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Dictionary containing keys such as `camera_model`, `iso`, `f_number`, `focal_mm`, `date_taken`, and `orientation`.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Dictionary containing keys such as <code>camera_model</code>, <code>iso</code>, <code>f_number</code>, <code>focal_mm</code>, <code>date_taken</code>, and <code>orientation</code>.</span></div>
 <div class="kdoc-sec"><h4>Example</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">meta = ctx.probe_exif(&quot;hampi_trip.CR3&quot;)
 print(&quot;ISO:&quot;, meta[&quot;iso&quot;], &quot;Focal:&quot;, meta[&quot;focal_mm&quot;])</code></pre></div></div>
 </div>
@@ -72,9 +72,9 @@ print(&quot;ISO:&quot;, meta[&quot;iso&quot;], &quot;Focal:&quot;, meta[&quot;fo
 <p>Pass <code>max_dim</code> (e.g., <code>360</code> or <code>960</code>) to shrink on load and avoid full-resolution memory spikes.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
 <tr><td><code>path</code></td><td>Path to the image file.</td></tr>
-<tr><td><code>max_dim</code></td><td>Maximum output width/height in pixels (`0` decodes full native resolution).</td></tr>
+<tr><td><code>max_dim</code></td><td>Maximum output width/height in pixels (<code>0</code> decodes full native resolution).</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>`0` on success.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success.</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If the file cannot be read or decoded.</li>
 </ul></div>
@@ -87,32 +87,32 @@ print(ctx.width(), &quot;x&quot;, ctx.height())</code></pre></div></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
 <tr><td><code>width</code></td><td>Image width in pixels.</td></tr>
 <tr><td><code>height</code></td><td>Image height in pixels.</td></tr>
-<tr><td><code>rgba_buf</code></td><td>Contiguous `u8` buffer of length `width * height * 4`.</td></tr>
+<tr><td><code>rgba_buf</code></td><td>Contiguous <code>u8</code> buffer of length <code>width * height * 4</code>.</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>`0` on success.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success.</span></div>
 </div>
 <div class="method-item" id="ImageContext.width">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>width</strong>(<span class="args"></span>) <span class="arr">-&gt;</span> <span class="ty">int</span></div>
 <div class="kdoc-summary"><p>Returns the current decoded image width in pixels.</p></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Width in pixels (`0` if nothing is decoded yet).</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Width in pixels (<code>0</code> if nothing is decoded yet).</span></div>
 </div>
 <div class="method-item" id="ImageContext.height">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>height</strong>(<span class="args"></span>) <span class="arr">-&gt;</span> <span class="ty">int</span></div>
 <div class="kdoc-summary"><p>Returns the current decoded image height in pixels.</p></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Height in pixels (`0` if nothing is decoded yet).</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Height in pixels (<code>0</code> if nothing is decoded yet).</span></div>
 </div>
 <div class="method-item" id="ImageContext.copy_rgba">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>copy_rgba</strong>(<span class="args"></span>)</div>
 <div class="kdoc-summary"><p>Copies the active RGBA image pixels into a new <code>kirana.buffers</code> byte buffer ready for <code>KiranaUI</code> display.</p></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Contiguous `u8` RGBA buffer of size `width() * height() * 4`.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Contiguous <code>u8</code> RGBA buffer of size <code>width() * height() * 4</code>.</span></div>
 </div>
 <div class="method-item" id="ImageContext.to_tensor_f32">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>to_tensor_f32</strong>(<span class="args">target_size: int = 224</span>)</div>
 <div class="kdoc-summary"><p>Converts the current image into a letterboxed, normalized <code>NCHW f32</code> tensor for <code>KiranaONNX</code> vision models.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>target_size</code></td><td>Square spatial dimension (default `224` for CLIP / ResNet / ViT).</td></tr>
+<tr><td><code>target_size</code></td><td>Square spatial dimension (default <code>224</code> for CLIP / ResNet / ViT).</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Contiguous `f32` buffer of length `3 * target_size * target_size`.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Contiguous <code>f32</code> buffer of length <code>3 * target_size * target_size</code>.</span></div>
 <div class="kdoc-sec"><h4>Example</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">tensor = ctx.to_tensor_f32(224)</code></pre></div></div>
 </div>
 <div class="method-item" id="ImageContext.phash_hex">
@@ -130,68 +130,68 @@ print(ctx.width(), &quot;x&quot;, ctx.height())</code></pre></div></div>
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>sharpness</strong>(<span class="args">x: int = 0, y: int = 0, w: int = 0, h: int = 0</span>) <span class="arr">-&gt;</span> <span class="ty">float</span></div>
 <div class="kdoc-summary"><p>Scores focus sharpness using a Tenengrad/Laplacian variance metric across the full frame or an optional eye/face ROI.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>x</code></td><td>Region-of-interest left coordinate (`0` for full image).</td></tr>
-<tr><td><code>y</code></td><td>Region-of-interest top coordinate (`0` for full image).</td></tr>
-<tr><td><code>w</code></td><td>Region-of-interest width (`0` for full image).</td></tr>
-<tr><td><code>h</code></td><td>Region-of-interest height (`0` for full image).</td></tr>
+<tr><td><code>x</code></td><td>Region-of-interest left coordinate (<code>0</code> for full image).</td></tr>
+<tr><td><code>y</code></td><td>Region-of-interest top coordinate (<code>0</code> for full image).</td></tr>
+<tr><td><code>w</code></td><td>Region-of-interest width (<code>0</code> for full image).</td></tr>
+<tr><td><code>h</code></td><td>Region-of-interest height (<code>0</code> for full image).</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Normalized sharpness score (`float`; higher values indicate sharper focus).</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Normalized sharpness score (<code>float</code>; higher values indicate sharper focus).</span></div>
 </div>
 <div class="method-item" id="ImageContext.analyze_scene">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>analyze_scene</strong>(<span class="args">iso_hint: int = 0</span>) <span class="arr">-&gt;</span> <span class="ty">dict</span></div>
 <div class="kdoc-summary"><p>Analyzes luminance distribution, shadow/highlight clipping, backlit score, and white-balance gains.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>iso_hint</code></td><td>Camera ISO value from EXIF (`0` if unknown) for noise-floor estimation.</td></tr>
+<tr><td><code>iso_hint</code></td><td>Camera ISO value from EXIF (<code>0</code> if unknown) for noise-floor estimation.</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Dictionary containing `mean_luma`, `shadow_clip_pct`, `highlight_clip_pct`, `backlit_score`, `wb_r_gain`, `wb_b_gain`, `suggested_ev`, `suggested_shadows`, and `suggested_highlights`.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Dictionary containing <code>mean_luma</code>, <code>shadow_clip_pct</code>, <code>highlight_clip_pct</code>, <code>backlit_score</code>, <code>wb_r_gain</code>, <code>wb_b_gain</code>, <code>suggested_ev</code>, <code>suggested_shadows</code>, and <code>suggested_highlights</code>.</span></div>
 </div>
 <div class="method-item" id="ImageContext.histogram_rgba">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>histogram_rgba</strong>(<span class="args"></span>)</div>
 <div class="kdoc-summary"><p>Computes 256-bin histograms for Red, Green, Blue, and Luminance channels (<code>4 * 256 = 1024</code> bins).</p></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Contiguous `i32` buffer of length `1024`.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Contiguous <code>i32</code> buffer of length <code>1024</code>.</span></div>
 </div>
 <div class="method-item" id="ImageContext.apply_recipe">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>apply_recipe</strong>(<span class="args">recipe: dict</span>) <span class="arr">-&gt;</span> <span class="ty">int</span></div>
 <div class="kdoc-summary"><p>Applies a 16-bit linear-light studio color grading recipe in place.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>recipe</code></td><td>Dictionary with optional keys `exposure`, `shadows`, `highlights`, `contrast`, `warmth`, `tint`, `vibrance`, and `skin_polish`.</td></tr>
+<tr><td><code>recipe</code></td><td>Dictionary with optional keys <code>exposure</code>, <code>shadows</code>, <code>highlights</code>, <code>contrast</code>, <code>warmth</code>, <code>tint</code>, <code>vibrance</code>, and <code>skin_polish</code>.</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>`0` on success.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success.</span></div>
 <div class="kdoc-sec"><h4>Example</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.apply_recipe({&quot;exposure&quot;: 0.55, &quot;shadows&quot;: 0.50, &quot;highlights&quot;: -0.35, &quot;vibrance&quot;: 0.25})</code></pre></div></div>
 </div>
 <div class="method-item" id="ImageContext.apply_lut3d">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>apply_lut3d</strong>(<span class="args">lut_f32_buf</span>) <span class="arr">-&gt;</span> <span class="ty">int</span></div>
 <div class="kdoc-summary"><p>Applies a custom <code>33 x 33 x 33</code> RGB <code>f32</code> 3D lookup table via tetrahedral interpolation.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>lut_f32_buf</code></td><td>Contiguous `f32` buffer containing `33 * 33 * 33 * 3` floats.</td></tr>
+<tr><td><code>lut_f32_buf</code></td><td>Contiguous <code>f32</code> buffer containing <code>33 * 33 * 33 * 3</code> floats.</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>`0` on success.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success.</span></div>
 </div>
 <div class="method-item" id="ImageContext.apply_look">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>apply_look</strong>(<span class="args">look_name: str, strength_pct: int = 80</span>) <span class="arr">-&gt;</span> <span class="ty">int</span></div>
 <div class="kdoc-summary"><p>Applies a named built-in studio color grading look preset (e.g., <code>&quot;cinematic_teal_orange&quot;</code>, <code>&quot;editorial_warm&quot;</code>, <code>&quot;monochrome_silver&quot;</code>).</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
 <tr><td><code>look_name</code></td><td>Preset identifier string.</td></tr>
-<tr><td><code>strength_pct</code></td><td>Blend intensity from `0` to `100` (default `80`).</td></tr>
+<tr><td><code>strength_pct</code></td><td>Blend intensity from <code>0</code> to <code>100</code> (default <code>80</code>).</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>`0` on success.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success.</span></div>
 </div>
 <div class="method-item" id="ImageContext.save_png">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>save_png</strong>(<span class="args">path: str</span>) <span class="arr">-&gt;</span> <span class="ty">int</span></div>
 <div class="kdoc-summary"><p>Encodes and writes the current working image as a lossless PNG file.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>path</code></td><td>Destination `.png` file path.</td></tr>
+<tr><td><code>path</code></td><td>Destination <code>.png</code> file path.</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>`0` on success.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success.</span></div>
 </div>
 <div class="method-item" id="ImageContext.save_jpg">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>save_jpg</strong>(<span class="args">path: str, quality: int = 94</span>) <span class="arr">-&gt;</span> <span class="ty">int</span></div>
 <div class="kdoc-summary"><p>Encodes and writes the current working image as a high-quality baseline JPEG file.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>path</code></td><td>Destination `.jpg` file path.</td></tr>
-<tr><td><code>quality</code></td><td>JPEG quality from `1` to `100` (default `94`).</td></tr>
+<tr><td><code>path</code></td><td>Destination <code>.jpg</code> file path.</td></tr>
+<tr><td><code>quality</code></td><td>JPEG quality from <code>1</code> to <code>100</code> (default <code>94</code>).</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>`0` on success.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success.</span></div>
 </div>
 <div class="method-item" id="ImageContext.close">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <strong>close</strong>(<span class="args"></span>)</div>
@@ -207,7 +207,7 @@ print(ctx.width(), &quot;x&quot;, ctx.height())</code></pre></div></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
 <tr><td><code>lib_path</code></td><td>Optional explicit native library path (leave empty for automatic discovery).</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Newly allocated `ImageContext` instance.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Newly allocated <code>ImageContext</code> instance.</span></div>
 <div class="kdoc-sec"><h4>Example</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kiranaimg import create_image_context
 ctx = create_image_context()
 ctx.decode(&quot;hampi_original.jpg&quot;, 960)
