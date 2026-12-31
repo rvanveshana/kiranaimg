@@ -6,12 +6,13 @@
 
 ## 1. Reusing `ImageContext` & Deterministic `close()`
 
-Every `ImageContext` manages three native resources:
+Every `ImageContext` manages four native resources:
 1. The active decoded RGBA8 `Surface` buffer (freed and replaced cleanly on every `decode()` or `set_rgba()`).
-2. A reusable scratch JSON buffer for `probe_exif()`, `analyze_scene()`, `phash_hex()`, and `dhash_hex()`.
-3. A fixed 256-byte error diagnostic buffer inspected via `last_error()`.
+2. A reusable scratch JSON buffer for `probe_exif()`, `analyze_scene()`, `phash_hex()`, and `dhash_hex()` (cleared before every probe so failed reads never leak stale EXIF).
+3. A per-context `std.Io.Threaded` backend for UTF-8-aware file reads (`CreateFileW` on Windows, `openat` on Linux/macOS).
+4. A fixed 256-byte error diagnostic buffer inspected via `last_error()`.
 
-**Always reuse one `ImageContext` per loop or worker thread**, and wrap it in `try / finally` with `ctx.close()` (which is safe to call multiple times):
+**Always reuse one `ImageContext` per loop or worker thread**, and wrap it in `try / finally` with `ctx.close()`. Calling `close()` is idempotent, and any subsequent method call on a closed `ImageContext` raises a clean runtime error instead of touching freed memory:
 
 ```kirana
 # GOOD: Single reused ImageContext — flat memory across 5,000 files
@@ -34,7 +35,7 @@ def generate_thumbnails(paths: list, out_dir: str) -> int:
 ```
 
 > [!WARNING]
-> **Never share one `ImageContext` concurrently across multiple `async` threads.** `ImageContext` holds a single mutable working surface. Instead, allocate **one `ImageContext` per worker task**—each context adds only a few hundred bytes of overhead and executes completely lock-free.
+> **Never share one `ImageContext` concurrently across multiple `async` threads.** `ImageContext` holds a single mutable working surface and scratch buffer. Allocate **one `ImageContext` per worker task** — each context executes completely lock-free.
 
 ---
 
@@ -62,7 +63,7 @@ flowchart LR
 
 from kirana.tasks import (
     cpu_count, channel, send, receive, close as ch_close,
-    shared_int, shared_get, shared_set
+    shared_int, shared_get
 )
 from kirana.json import encode as json_encode, decode as json_decode
 from kirana.time import now_ms
@@ -122,14 +123,12 @@ def run_parallel_ingest(file_paths: list, max_dim: int = 480) -> list:
     result_ch = channel(128)
     cancel_flag = shared_int(0)
 
-    # Spawn worker pool
     tasks = []
     wid = 0
     while wid < workers_n:
         tasks.append(async ingest_worker(wid, work_ch, result_ch, cancel_flag, max_dim))
         wid = wid + 1
 
-    # Feed work in a background producer so channels never deadlock
     def feed_jobs(paths: list, ch, n_workers: int):
         for p in paths:
             send(ch, p)
@@ -141,7 +140,6 @@ def run_parallel_ingest(file_paths: list, max_dim: int = 480) -> list:
 
     feeder = async feed_jobs(file_paths, work_ch, workers_n)
 
-    # Drain all results
     results = []
     expected = file_paths.length()
     got = 0
@@ -163,7 +161,7 @@ def run_parallel_ingest(file_paths: list, max_dim: int = 480) -> list:
 ```
 
 > [!TIP]
-> **Keep desktop UIs at 60 fps**: When embedding a batch pipeline inside a `KiranaUI` app, cap worker count to `max(1, cpu_count() - 2)` so the UI render thread and SQLite writer always have headroom, and pass a `shared_int` `cancel_flag` so closing a project aborts immediately between frames.
+> **Keep desktop UIs at 60 fps**: When embedding a batch pipeline inside a `KiranaUI` app, cap worker count to `max(1, cpu_count() - 2)` so the UI render thread and SQLite writer always have headroom, and pass a `shared_int` `cancel_flag` so closing a project aborts cleanly between frames.
 
 ---
 
@@ -171,12 +169,10 @@ def run_parallel_ingest(file_paths: list, max_dim: int = 480) -> list:
 
 ### Automatic `kiranaimg` Shared Library Resolution (`lib/kiranaimg/loader.krn`)
 
-When you call `create_image_context(lib_path = "")`, KiranaIMG searches in this exact order (cached automatically by `kirana.ffi`):
-1. Explicit `lib_path` argument (if non-empty)
-2. `KIRANAIMG_LIB` environment variable
-3. Windows candidates: `kiranaimg.dll`, `dist/lib/kiranaimg.dll`, `dist/kiranaimg.dll`, `.kirana/deps/kiranaimg.dll`, `zig-out/bin/kiranaimg.dll`, `../kiranaimg/dist/lib/kiranaimg.dll`, `../kiranaimg/zig-out/bin/kiranaimg.dll`, `../../kiranaimg/zig-out/bin/kiranaimg.dll`, `bin/kiranaimg.dll`
-4. Linux candidates: `libkiranaimg.so`, `dist/lib/libkiranaimg.so`, `zig-out/lib/libkiranaimg.so`
-5. macOS candidates: `libkiranaimg.dylib`, `dist/lib/libkiranaimg.dylib`, `zig-out/lib/libkiranaimg.dylib`
+When you call `create_image_context(lib_path = "")`, `load_native()` resolves the shared library cleanly in three steps (and caches the handle inside `kirana.ffi`):
+1. Explicit `lib_path` argument (when non-empty).
+2. `KIRANAIMG_LIB` environment variable (when set).
+3. `kirana.ffi.open("kiranaimg")` built-in cross-OS auto-discovery — automatically trying platform naming (`kiranaimg.dll` on Windows, `libkiranaimg.so` on Linux, `libkiranaimg.dylib` on macOS) across the executable directory, `KIRANA_LIB_DIRS`, current working directory, `lib/`, `dist/lib/`, `zig-out/bin/`, `zig-out/lib/`, and KEP-003 sibling package paths.
 
 ### Resilient Error Handling with `last_error()`
 
@@ -185,40 +181,41 @@ Production photo directories inevitably contain 0-byte camera writes, truncated 
 ```kirana
 ctx = create_image_context()
 try:
+    meta = ctx.probe_exif("corrupt_card_frame.CR3")
+    if not meta.contains("format"):
+        print("Probe failed:", ctx.last_error())
+
     try:
         ctx.decode("corrupt_card_frame.CR3", 480)
     except err:
-        # Inspect native diagnostic message (e.g. "failed to read image file" or "decode failed")
-        print("Native reason:", ctx.last_error())
-        print("Exception:", err)
+        print("Decode reason:", ctx.last_error(), "|", err)
 
-    # Check return codes on save/apply operations
     if ctx.width() > 0:
         rc = ctx.save_jpg("out/frame.jpg", 94)
         if rc != 0:
-            print("Export failed with code:", rc)
+            print("Export failed:", ctx.last_error())
 finally:
     ctx.close()
 ```
 
-Note also that `kimg` enforces a **512 MB** per-file read safety guard inside `readAllFile()` (`src/c_api.zig`) so malformed giant files cannot trigger out-of-memory crashes.
+KiranaIMG also enforces a **512 MB** per-file read safety guard and **65,536 px** per-axis dimension cap (`src/codec.zig`, `src/c_api.zig`) so malformed giant files cannot trigger integer overflows or OOM crashes.
 
 ---
 
 ## 4. Performance & Memory Reference
 
-Measured on a standard desktop workstation (8-core x86_64, NVMe SSD, ReleaseFast native build) across 24–45 MP camera RAW/JPEG shoots:
+Measured on a standard desktop workstation (8-core x86_64, NVMe SSD, `ReleaseSafe` native build) across 24–45 MP camera RAW/JPEG shoots:
 
 | Operation | Typical Latency (Single Core) | Peak Context Surface RAM | Notes |
 | :--- | :---: | :---: | :--- |
-| `probe_exif()` (RAW / JPEG / PNG) | **0.08 – 0.25 ms** | `< 4 KB` (JSON scratch) | Single-pass header/IFD walk; zero pixel decode |
+| `probe_exif()` (JPEG / PNG / RAW header) | **0.05 – 0.20 ms** | `<= 256 KB` transient | Bounded 256 KB header read; full-file fallback only if needed |
 | `decode(path, 360)` (Thumbnail) | **4 – 12 ms** | **~345 KB** | Embedded RAW JPEG decode + SIMD area downsample + auto-orient |
 | `decode(path, 480)` + `phash` + `sharpness` + `analyze_scene` | **8 – 18 ms** | **~614 KB** | Full culling telemetry pass per frame |
-| `dhash_hex()` | **< 0.05 ms** | `0 B` extra | `9×8` grayscale gradient |
-| `phash_hex()` | **~0.15 ms** | `0 B` extra | `32×32` separable 2D DCT |
+| `dhash_hex()` | **< 0.04 ms** | `0 B` extra | Box-averaged `9×8` grayscale gradient |
+| `phash_hex()` | **< 0.08 ms** | `0 B` extra | Box-averaged `32×32` separable 2D DCT (comptime cosine table) |
 | `histogram_rgba()` | **< 0.30 ms** | **4 KB** (`i32[1024]`) | Adaptive ~160K pixel sampling |
-| `to_tensor_f32(224)` | **~0.50 ms** | **602 KB** (`f32[150528]`) | Letterbox + CLIP normalization directly into `kirana.buffers` |
-| `apply_recipe()` @ `960×640` | **3 – 6 ms** | In-place (`0 B` extra) | Linear light + shadow/highlight + skin-safe vibrance |
+| `to_tensor_f32(224)` | **~0.60 ms** | **602 KB** (`f32[150528]`) | Bilinear letterbox + CLIP normalization directly into `kirana.buffers` |
+| `apply_recipe()` @ `960×640` | **0.8 – 2.5 ms** | In-place (`0 B` extra) | Comptime sRGB LUTs (10–20× faster than `powf`); +1–2 ms when `clarity` or `skin_polish` active |
 | `apply_lut3d()` @ `960×640` | **4 – 8 ms** | In-place (+431 KB LUT) | 33³ tetrahedral simplex interpolation |
 | **1,000 RAW files (8 workers, `480px` ingest)** | **~1.5 – 2.5 sec** | **~15 – 25 MB total** | Linear multi-core scaling with zero GIL contention |
 

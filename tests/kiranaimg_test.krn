@@ -1,62 +1,157 @@
 # kirana: language=en
-# tests/kiranaimg_test.krn — End-to-end KiranaIMG test (RGBA, PNG/JPG roundtrip, EXIF probe, pHash, ROI sharpness, scene analysis, studio recipe, 3D-LUT, NCHW tensor).
+# tests/kiranaimg_test.krn — End-to-end KiranaIMG test suite:
+# RGBA buffers, PNG/JPG roundtrip in OS temp dir, UTF-8/Kannada paths, stale-EXIF prevention,
+# pHash/dHash, large ROI (> 2048px), scene analysis, studio recipe (clarity, warmth, skin_polish),
+# NCHW bilinear letterbox tensor values, and closed-handle UAF guard.
 
 from kirana.buffers import bytes_alloc, set as buf_set, get as buf_get
+from kirana.files import exists, mkdir, remove, path_join, env_get
 from kiranaimg import create_image_context
 
 def check(cond, msg: str):
     if not cond:
         raise "kiranaimg_test FAILED: " + msg
 
+def get_temp_dir() -> str:
+    for key in ["TEMP", "TMP", "TMPDIR"]:
+        val = env_get(key)
+        if val != none and str(val) != "":
+            return str(val)
+    return "/tmp"
+
+tmp_root = path_join(get_temp_dir(), "kiranaimg_test_tmp")
+if not exists(tmp_root):
+    mkdir(tmp_root)
+
+out_png = path_join(tmp_root, "test_out.png")
+out_jpg = path_join(tmp_root, "test_out.jpg")
+utf8_png = path_join(tmp_root, "ಹಂಪಿ_ಪರೀಕ್ಷೆ.png")
+utf8_jpg = path_join(tmp_root, "ಹಂಪಿ_ಪರೀಕ್ಷೆ.jpg")
+
 ctx = create_image_context()
-check(ctx.version() == "0.1.0", "version")
+try:
+    check(ctx.version() == "0.1.0", "version")
 
-# Create a crisp 64x64 synthetic studio portrait checkerboard
-w = 64
-h = 64
-rgba = bytes_alloc(w * h * 4)
-y = 0
-while y < h:
-    x = 0
-    while x < w:
-        idx = (y * w + x) * 4
-        on = ((x // 4) + (y // 4)) % 2 == 0
-        buf_set(rgba, idx, 210 if on else 35)
-        buf_set(rgba, idx + 1, 170 if on else 45)
-        buf_set(rgba, idx + 2, 130 if on else 55)
-        buf_set(rgba, idx + 3, 255)
-        x = x + 1
-    y = y + 1
+    # 1. Synthetic 64x64 studio checkerboard
+    w = 64
+    h = 64
+    rgba = bytes_alloc(w * h * 4)
+    y = 0
+    while y < h:
+        x = 0
+        while x < w:
+            idx = (y * w + x) * 4
+            on = ((x // 4) + (y // 4)) % 2 == 0
+            buf_set(rgba, idx, 210 if on else 35)
+            buf_set(rgba, idx + 1, 170 if on else 45)
+            buf_set(rgba, idx + 2, 130 if on else 55)
+            buf_set(rgba, idx + 3, 255)
+            x = x + 1
+        y = y + 1
 
-ctx.set_rgba(w, h, rgba)
-check(ctx.width() == 64 and ctx.height() == 64, "dims")
+    loaded_bytes = ctx.set_rgba(w, h, rgba)
+    check(loaded_bytes == w * h * 4, "set_rgba byte length")
+    check(ctx.width() == 64 and ctx.height() == 64, "dims")
 
-ph = ctx.phash_hex()
-dh = ctx.dhash_hex()
-check(ph.length() == 16 and dh.length() == 16, "hashes=" + ph + "," + dh)
+    ph = ctx.phash_hex()
+    dh = ctx.dhash_hex()
+    check(ph.length() == 16 and dh.length() == 16, "hashes=" + ph + "," + dh)
 
-sharp = ctx.sharpness(8, 8, 48, 48)
-check(sharp > 0.3, "sharpness=" + str(sharp))
+    sharp = ctx.sharpness(8, 8, 48, 48)
+    check(sharp > 0.3, "sharpness=" + str(sharp))
 
-scene = ctx.analyze_scene(800)
-check(scene["mean_luma"] > 0.2 and scene["mean_luma"] < 0.8, "scene luma")
+    scene = ctx.analyze_scene(800)
+    check(scene["mean_luma"] > 0.2 and scene["mean_luma"] < 0.8, "scene luma")
 
-hist = ctx.histogram_rgba()
-check(__kirana_buf_len(hist) == 1024, "histogram len")
+    hist = ctx.histogram_rgba()
+    check(__kirana_buf_len(hist) == 1024, "histogram len")
 
-tensor = ctx.to_tensor_f32(224)
-check(__kirana_buf_len(tensor) == 3 * 224 * 224, "tensor len")
+    # 2. Letterbox NCHW f32 tensor value verification (wide 64x32 image -> top/bottom mid-gray padding)
+    wide = bytes_alloc(64 * 32 * 4)
+    i = 0
+    while i < 64 * 32 * 4:
+        buf_set(wide, i, 255)
+        buf_set(wide, i + 1, 255)
+        buf_set(wide, i + 2, 255)
+        buf_set(wide, i + 3, 255)
+        i = i + 4
+    ctx.set_rgba(64, 32, wide)
+    tensor = ctx.to_tensor_f32(32)
+    check(__kirana_buf_len(tensor) == 3 * 32 * 32, "tensor len")
+    # Row 0 is top letterbox padding (0.5 - 0.48145466) / 0.26862954 ~= 0.0690
+    pad_r = buf_get(tensor, 0)
+    check(pad_r > 0.05 and pad_r < 0.09, "tensor letterbox pad=" + str(pad_r))
+    # Center pixel (row 16, col 16) is white (1.0 - 0.48145466) / 0.26862954 ~= 1.930
+    ctr_r = buf_get(tensor, 16 * 32 + 16)
+    check(ctr_r > 1.85 and ctr_r < 2.00, "tensor center white=" + str(ctr_r))
 
-# Apply studio look + save PNG + reload + probe
-ctx.apply_look("warm_film", 75)
-check(ctx.save_png("zig-out/test_out.png") == 0, "save_png")
-check(ctx.save_jpg("zig-out/test_out.jpg", 92) == 0, "save_jpg")
+    # 3. Color grading: warmth alias + clarity + skin_polish + look preset
+    ctx.set_rgba(w, h, rgba)
+    check(ctx.apply_recipe({"exposure": 0.15, "warmth": 0.20, "clarity": 0.35, "skin_polish": 0.40}) == 0, "apply_recipe")
+    check(ctx.apply_look("warm_film", 75) == 0, "apply_look")
 
-meta = ctx.probe_exif("zig-out/test_out.png")
-check(meta["format"] == "png" and meta["width"] == 64 and meta["height"] == 64, "probe png")
+    # 4. Temp dir PNG/JPG roundtrip + shrink-on-load decode
+    check(ctx.save_png(out_png) == 0, "save_png")
+    check(ctx.save_jpg(out_jpg, 92) == 0, "save_jpg")
+    meta = ctx.probe_exif(out_png)
+    check(meta["format"] == "png" and meta["width"] == 64 and meta["height"] == 64, "probe png")
 
-ctx.decode("zig-out/test_out.jpg", 32)
-check(ctx.width() == 32 and ctx.height() == 32, "shrink-on-load decode")
+    # 5. Missing file probe MUST return empty dict (never stale EXIF from previous valid file!)
+    missing = ctx.probe_exif(path_join(tmp_root, "nonexistent_file_xyz.cr3"))
+    check(not missing.contains("format"), "missing file must not return stale EXIF")
 
+    # 6. UTF-8 / Kannada path save + probe + decode roundtrip (verifies Windows CreateFileW & STBIW_WINDOWS_UTF8)
+    check(ctx.save_png(utf8_png) == 0, "save utf8 png")
+    check(ctx.save_jpg(utf8_jpg, 90) == 0, "save utf8 jpg")
+    umeta = ctx.probe_exif(utf8_png)
+    check(umeta["format"] == "png" and umeta["width"] == 64 and umeta["height"] == 64, "probe utf8 png")
+    dec_bytes = ctx.decode(utf8_jpg, 32)
+    check(dec_bytes == 32 * 32 * 4 and ctx.width() == 32 and ctx.height() == 32, "decode utf8 jpg")
+
+    # 7. Large ROI coordinates > 2048px (2400x24 surface, sharp pattern only at x >= 2150)
+    lw = 2400
+    lh = 24
+    large = bytes_alloc(lw * lh * 4)
+    y = 0
+    while y < lh:
+        x = 0
+        while x < lw:
+            idx = (y * lw + x) * 4
+            if x >= 2150:
+                v = 240 if (((x // 2) + (y // 2)) % 2 == 0) else 20
+            else:
+                v = 128
+            buf_set(large, idx, v)
+            buf_set(large, idx + 1, v)
+            buf_set(large, idx + 2, v)
+            buf_set(large, idx + 3, 255)
+            x = x + 1
+        y = y + 1
+    ctx.set_rgba(lw, lh, large)
+    sharp_left = ctx.sharpness(16, 2, 200, 20)
+    sharp_right = ctx.sharpness(2160, 2, 200, 20)
+    check(sharp_left < 0.05 and sharp_right > 0.30, "large ROI > 2048px: left=" + str(sharp_left) + " right=" + str(sharp_right))
+finally:
+    ctx.close()
+    # Clean up temp artifacts
+    for f in [out_png, out_jpg, utf8_png, utf8_jpg]:
+        if exists(f):
+            remove(f)
+
+# 8. Closed-handle UAF guard (close() is idempotent; subsequent method calls raise cleanly)
 ctx.close()
+closed_raised = false
+try:
+    _ = ctx.width()
+except:
+    closed_raised = true
+check(closed_raised, "closed handle width() must raise")
+
+closed_probe_raised = false
+try:
+    _ = ctx.probe_exif(out_png)
+except:
+    closed_probe_raised = true
+check(closed_probe_raised, "closed handle probe_exif() must raise")
+
 print("kiranaimg_test: PASS")

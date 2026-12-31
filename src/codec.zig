@@ -3,6 +3,8 @@
 const std = @import("std");
 const raw_parser = @import("raw_parser.zig");
 
+pub const max_dimension: usize = 65536;
+
 extern "c" fn kimg_stbi_load_mem(data: [*]const u8, len: c_int, w: *c_int, h: *c_int, comp: *c_int, req_comp: c_int) ?[*]u8;
 extern "c" fn kimg_stbi_free(ptr: ?*anyopaque) void;
 extern "c" fn kimg_stbi_write_png(path: [*:0]const u8, w: c_int, h: c_int, comp: c_int, data: [*]const u8, stride: c_int) c_int;
@@ -19,17 +21,22 @@ pub const Surface = struct {
     }
 
     pub fn alloc(allocator: std.mem.Allocator, w: usize, h: usize) !Surface {
-        const bytes = try allocator.alloc(u8, w * h * 4);
+        if (w == 0 or h == 0 or w > max_dimension or h > max_dimension) return error.InvalidDimensions;
+        const px_count = std.math.mul(usize, w, h) catch return error.Overflow;
+        const byte_count = std.math.mul(usize, px_count, 4) catch return error.Overflow;
+        const bytes = try allocator.alloc(u8, byte_count);
         return .{ .width = w, .height = h, .pixels = bytes };
     }
 };
 
 pub fn decodeImageOrRaw(allocator: std.mem.Allocator, file_bytes: []const u8, max_dim: usize) !struct { surf: Surface, meta: raw_parser.ExifMeta } {
     const meta = raw_parser.inspectBytes(file_bytes);
-    const payload: []const u8 = if (meta.preview_len > 0 and meta.preview_offset + meta.preview_len <= file_bytes.len)
+    const payload: []const u8 = if (meta.preview_len > 0 and meta.preview_offset <= file_bytes.len and meta.preview_len <= file_bytes.len - meta.preview_offset)
         file_bytes[meta.preview_offset .. meta.preview_offset + meta.preview_len]
     else
         file_bytes;
+
+    if (payload.len == 0 or payload.len > std.math.maxInt(c_int)) return error.DecodeFailed;
 
     var w: c_int = 0;
     var h: c_int = 0;
@@ -37,17 +44,22 @@ pub fn decodeImageOrRaw(allocator: std.mem.Allocator, file_bytes: []const u8, ma
     const raw_ptr = kimg_stbi_load_mem(payload.ptr, @intCast(payload.len), &w, &h, &comp, 4) orelse return error.DecodeFailed;
     defer kimg_stbi_free(@ptrCast(raw_ptr));
 
+    if (w <= 0 or h <= 0) return error.InvalidDimensions;
     const sw: usize = @intCast(w);
     const sh: usize = @intCast(h);
-    const src_slice = raw_ptr[0 .. sw * sh * 4];
+    if (sw > max_dimension or sh > max_dimension) return error.InvalidDimensions;
+    const px_count = std.math.mul(usize, sw, sh) catch return error.Overflow;
+    const byte_count = std.math.mul(usize, px_count, 4) catch return error.Overflow;
+    const src_slice = raw_ptr[0..byte_count];
 
     // Shrink-on-load resize before orientation if max_dim requested
     var resized = if (max_dim > 0 and (sw > max_dim or sh > max_dim))
-        try resizeAreaRgba(allocator, src_slice, sw, sh, max_dim)
+        try resizeAreaRgba(allocator, src_slice, sw, sh, @min(max_dim, max_dimension))
     else blk: {
         const copy = try allocator.dupe(u8, src_slice);
         break :blk Surface{ .width = sw, .height = sh, .pixels = copy };
     };
+    errdefer resized.deinit(allocator);
 
     if (meta.orientation >= 2 and meta.orientation <= 8) {
         const oriented = try applyOrientation(allocator, &resized, meta.orientation);
@@ -59,9 +71,13 @@ pub fn decodeImageOrRaw(allocator: std.mem.Allocator, file_bytes: []const u8, ma
 }
 
 pub fn resizeAreaRgba(allocator: std.mem.Allocator, src: []const u8, sw: usize, sh: usize, max_dim: usize) !Surface {
+    if (sw == 0 or sh == 0 or max_dim == 0 or sw > max_dimension or sh > max_dimension) return error.InvalidDimensions;
+    const need_src = std.math.mul(usize, std.math.mul(usize, sw, sh) catch return error.Overflow, 4) catch return error.Overflow;
+    if (src.len < need_src) return error.InvalidDimensions;
+
     const scale: f64 = @as(f64, @floatFromInt(max_dim)) / @as(f64, @floatFromInt(@max(sw, sh)));
-    const dw: usize = @max(1, @as(usize, @intFromFloat(@round(@as(f64, @floatFromInt(sw)) * scale))));
-    const dh: usize = @max(1, @as(usize, @intFromFloat(@round(@as(f64, @floatFromInt(sh)) * scale))));
+    const dw: usize = @max(1, @min(max_dimension, @as(usize, @intFromFloat(@round(@as(f64, @floatFromInt(sw)) * scale)))));
+    const dh: usize = @max(1, @min(max_dimension, @as(usize, @intFromFloat(@round(@as(f64, @floatFromInt(sh)) * scale)))));
     var dst = try Surface.alloc(allocator, dw, dh);
     errdefer dst.deinit(allocator);
 
@@ -126,15 +142,17 @@ fn applyOrientation(allocator: std.mem.Allocator, src: *const Surface, orient: u
     return dst;
 }
 
-/// Aspect-preserving letterbox resize into NCHW f32 tensor (ImageNet/CLIP normalized [0, 1] -> (x - mean) / std).
+/// Aspect-preserving bilinear letterbox resize into NCHW f32 tensor (CLIP normalized: (x - mean) / std).
+/// Accepts arbitrarily aligned byte buffers safely via `align(1)` element access.
 pub fn toLetterboxTensorF32(surf: *const Surface, target: usize, out_bytes: []u8) !usize {
-    const need_floats = 3 * target * target;
-    const need_bytes = need_floats * 4;
+    if (target == 0 or target > max_dimension) return error.InvalidDimensions;
+    const plane = std.math.mul(usize, target, target) catch return error.Overflow;
+    const need_floats = std.math.mul(usize, 3, plane) catch return error.Overflow;
+    const need_bytes = std.math.mul(usize, need_floats, 4) catch return error.Overflow;
     if (out_bytes.len < need_bytes) return error.BufferTooSmall;
     if (surf.width == 0 or surf.height == 0) return error.EmptyImage;
 
-    const out_f32: [*]f32 = @ptrCast(@alignCast(out_bytes.ptr));
-    const plane = target * target;
+    const out_f32: [*]align(1) f32 = @ptrCast(out_bytes.ptr);
     const mean = [3]f32{ 0.48145466, 0.4578275, 0.40821073 };
     const inv_std = [3]f32{ 1.0 / 0.26862954, 1.0 / 0.26130258, 1.0 / 0.27577711 };
 
@@ -152,15 +170,55 @@ pub fn toLetterboxTensorF32(surf: *const Surface, target: usize, out_bytes: []u8
     const ox = (target - nw) / 2;
     const oy = (target - nh) / 2;
 
+    const sw_f: f32 = @floatFromInt(surf.width);
+    const sh_f: f32 = @floatFromInt(surf.height);
+    const nw_f: f32 = @floatFromInt(nw);
+    const nh_f: f32 = @floatFromInt(nh);
+    const max_x_f: f32 = @floatFromInt(surf.width - 1);
+    const max_y_f: f32 = @floatFromInt(surf.height - 1);
+    const inv255: f32 = 1.0 / 255.0;
+
     for (0..nh) |dy| {
-        const sy = @min(surf.height - 1, (dy * surf.height) / nh);
+        const fy = std.math.clamp(((@as(f32, @floatFromInt(dy)) + 0.5) * sh_f / nh_f) - 0.5, 0.0, max_y_f);
+        const y0: usize = @intFromFloat(@floor(fy));
+        const y1: usize = @min(surf.height - 1, y0 + 1);
+        const wy = fy - @as(f32, @floatFromInt(y0));
+        const wy0 = 1.0 - wy;
+        const row0 = y0 * surf.width * 4;
+        const row1 = y1 * surf.width * 4;
+        const dst_row = (oy + dy) * target + ox;
+
         for (0..nw) |dx| {
-            const sx = @min(surf.width - 1, (dx * surf.width) / nw);
-            const si = (sy * surf.width + sx) * 4;
-            const di = (oy + dy) * target + (ox + dx);
-            const r = @as(f32, @floatFromInt(surf.pixels[si])) / 255.0;
-            const g = @as(f32, @floatFromInt(surf.pixels[si + 1])) / 255.0;
-            const b = @as(f32, @floatFromInt(surf.pixels[si + 2])) / 255.0;
+            const fx = std.math.clamp(((@as(f32, @floatFromInt(dx)) + 0.5) * sw_f / nw_f) - 0.5, 0.0, max_x_f);
+            const x0: usize = @intFromFloat(@floor(fx));
+            const x1: usize = @min(surf.width - 1, x0 + 1);
+            const wx = fx - @as(f32, @floatFromInt(x0));
+            const wx0 = 1.0 - wx;
+
+            const w00 = wx0 * wy0;
+            const w10 = wx * wy0;
+            const w01 = wx0 * wy;
+            const w11 = wx * wy;
+
+            const o00 = row0 + x0 * 4;
+            const o10 = row0 + x1 * 4;
+            const o01 = row1 + x0 * 4;
+            const o11 = row1 + x1 * 4;
+
+            const r = (w00 * @as(f32, @floatFromInt(surf.pixels[o00])) +
+                w10 * @as(f32, @floatFromInt(surf.pixels[o10])) +
+                w01 * @as(f32, @floatFromInt(surf.pixels[o01])) +
+                w11 * @as(f32, @floatFromInt(surf.pixels[o11]))) * inv255;
+            const g = (w00 * @as(f32, @floatFromInt(surf.pixels[o00 + 1])) +
+                w10 * @as(f32, @floatFromInt(surf.pixels[o10 + 1])) +
+                w01 * @as(f32, @floatFromInt(surf.pixels[o01 + 1])) +
+                w11 * @as(f32, @floatFromInt(surf.pixels[o11 + 1]))) * inv255;
+            const b = (w00 * @as(f32, @floatFromInt(surf.pixels[o00 + 2])) +
+                w10 * @as(f32, @floatFromInt(surf.pixels[o10 + 2])) +
+                w01 * @as(f32, @floatFromInt(surf.pixels[o01 + 2])) +
+                w11 * @as(f32, @floatFromInt(surf.pixels[o11 + 2]))) * inv255;
+
+            const di = dst_row + dx;
             out_f32[di] = (r - mean[0]) * inv_std[0];
             out_f32[plane + di] = (g - mean[1]) * inv_std[1];
             out_f32[2 * plane + di] = (b - mean[2]) * inv_std[2];
@@ -170,12 +228,12 @@ pub fn toLetterboxTensorF32(surf: *const Surface, target: usize, out_bytes: []u8
 }
 
 pub fn savePng(surf: *const Surface, path: [*:0]const u8) bool {
-    if (surf.width == 0 or surf.height == 0) return false;
+    if (surf.width == 0 or surf.height == 0 or surf.width > max_dimension or surf.height > max_dimension) return false;
     return kimg_stbi_write_png(path, @intCast(surf.width), @intCast(surf.height), 4, surf.pixels.ptr, @intCast(surf.width * 4)) != 0;
 }
 
 pub fn saveJpg(surf: *const Surface, path: [*:0]const u8, quality: i64) bool {
-    if (surf.width == 0 or surf.height == 0) return false;
+    if (surf.width == 0 or surf.height == 0 or surf.width > max_dimension or surf.height > max_dimension) return false;
     const q: c_int = @intCast(@max(1, @min(quality, 100)));
     return kimg_stbi_write_jpg(path, @intCast(surf.width), @intCast(surf.height), 4, surf.pixels.ptr, q) != 0;
 }

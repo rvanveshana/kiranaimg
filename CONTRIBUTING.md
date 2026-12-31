@@ -1,29 +1,31 @@
-# Contributing to kiranaimg
+# Contributing to KiranaIMG
 
-Thank you for your interest in contributing to **kiranaimg** and the **KiranaLang** ecosystem! Every contribution — whether a new feature, a bug or logic fix, performance improvement, test case, example, or documentation polish — is warmly welcomed and appreciated.
+Thank you for contributing to **KiranaIMG** and the **KiranaLang** ecosystem. Every contribution — bug fixes, camera format support, SIMD/performance improvements, tests, or documentation updates — is welcome.
 
 ## Ways You Can Contribute
 
-- **Code & Features**: Implement new APIs, widgets, optimizations, or platform support.
-- **Bug & Logic Fixes**: Fix edge cases, memory leaks, error handling, or cross-platform quirks.
-- **Documentation & Examples**: Improve guides, add ## KDoc docstrings (KEP-002), clarify parameters, or contribute runnable KiranaLang examples.
-- **Testing & Issue Reports**: Add unit tests in 	ests/ or report reproducible issues with minimal snippets.
+- **Native Engine & Formats (`src/`, `include/`)**: Improve RAW/EXIF parsing, color science, hashing, or C-ABI safety while keeping `include/kiranaimg.h` 1:1 aligned with `src/c_api.zig`.
+- **KiranaLang Bindings (`lib/`)**: Maintain ergonomic APIs, deterministic resource safety, and complete `##` KDoc annotations (KEP-002).
+- **Tests (`tests/`)**: Add unit tests in `tests/engine_test.zig` (Zig + C-ABI) and end-to-end integration tests in `tests/kiranaimg_test.krn`.
+- **Documentation (`docs/`, `README.md`)**: Keep guides accurate, runnable, and synchronized with actual JSON keys, C-ABI signatures, and presets.
 
 ## Development Workflow
 
-1. **Fork & Clone** the repository and create a descriptive feature or fix branch (eat/..., ix/..., docs/...).
+1. **Fork & Clone** the repository and create a descriptive branch (`feat/...`, `fix/...`, `docs/...`).
 2. **Follow Kirana Standards**:
-   - **KEP-001**: 4-space indentation, snake_case functions/variables, PascalCase classes, modular files (<= 450 lines).
-   - **KEP-002**: Document all public classes, methods, and functions with ## KDoc (@param, @returns, @raises, @example).
-3. **Run Tests & Linter** before opening a Pull Request:
-   ```bash
+   - **KEP-001**: 4-space indentation, `snake_case` functions/variables, `PascalCase` classes, modular files (`<= 450` lines for `.krn`/`.ps1`, `<= 800` lines for `.zig`).
+   - **KEP-002**: Document all public classes, methods, and functions with `##` KDoc (`@param`, `@returns`, `@raises`, `@example`).
+3. **Build & Verify Locally** before opening a Pull Request:
+   ```powershell
+   zig build -Doptimize=ReleaseSafe -Dcpu=baseline
+   zig build test
    kirana test
-   kiranalint src/ lib/ --kdoc
+   ./tools/check_src_sizes.ps1
    ```
-4. **Open a Pull Request** with a clear summary of what changed, why, and how it was tested.
+4. **Open a Pull Request** summarizing what changed, why, and the test commands you ran.
 
 ---
 
 - **Author**: Ravikirana Byadarahalli
 - **Sponsored by**: **[RV Anveshana](https://rvanveshana.com)** ([https://rvanveshana.com](https://rvanveshana.com))
-- **License**: All contributions are licensed under the MIT License.
+- **License**: All contributions are licensed under the [MIT License](LICENSE).

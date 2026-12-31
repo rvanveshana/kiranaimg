@@ -4,22 +4,60 @@
 const std = @import("std");
 const Surface = @import("codec.zig").Surface;
 
-fn lumaAt(surf: *const Surface, x: usize, y: usize) f32 {
+/// Precomputed 8x32 DCT-II cosine basis table (eliminates 10,240 runtime `cosf` calls per pHash).
+const dct_cos_table: [8][32]f32 = blk: {
+    @setEvalBranchQuota(16000);
+    var tbl: [8][32]f32 = undefined;
+    const pi_32: f64 = std.math.pi / 32.0;
+    for (0..8) |u| {
+        for (0..32) |x| {
+            tbl[u][x] = @floatCast(@cos((@as(f64, @floatFromInt(x)) + 0.5) * @as(f64, @floatFromInt(u)) * pi_32));
+        }
+    }
+    break :blk tbl;
+};
+
+inline fn lumaAt(surf: *const Surface, x: usize, y: usize) f32 {
     const i = (y * surf.width + x) * 4;
     return 0.299 * @as(f32, @floatFromInt(surf.pixels[i])) +
         0.587 * @as(f32, @floatFromInt(surf.pixels[i + 1])) +
         0.114 * @as(f32, @floatFromInt(surf.pixels[i + 2]));
 }
 
-/// 64-bit Difference Hash (dHash) on 9x8 grayscale downsample (<0.05ms).
+/// Box-averaged luma downsample over `[x0, x1) x [y0, y1)` for aliasing-resistant hashing.
+fn boxLuma(surf: *const Surface, x0: usize, x1_raw: usize, y0: usize, y1_raw: usize) f32 {
+    const x1 = @min(surf.width, @max(x0 + 1, x1_raw));
+    const y1 = @min(surf.height, @max(y0 + 1, y1_raw));
+    const step_x = @max(@as(usize, 1), (x1 - x0) / 8);
+    const step_y = @max(@as(usize, 1), (y1 - y0) / 8);
+    var sum: f32 = 0.0;
+    var count: f32 = 0.0;
+    var sy = y0;
+    while (sy < y1) : (sy += step_y) {
+        const row_off = sy * surf.width * 4;
+        var sx = x0;
+        while (sx < x1) : (sx += step_x) {
+            const o = row_off + sx * 4;
+            sum += 0.299 * @as(f32, @floatFromInt(surf.pixels[o])) +
+                0.587 * @as(f32, @floatFromInt(surf.pixels[o + 1])) +
+                0.114 * @as(f32, @floatFromInt(surf.pixels[o + 2]));
+            count += 1.0;
+        }
+    }
+    return sum / @max(count, 1.0);
+}
+
+/// 64-bit Difference Hash (dHash) on box-averaged 9x8 grayscale downsample (<0.05ms).
 pub fn dhash64(surf: *const Surface) u64 {
     if (surf.width < 2 or surf.height < 2) return 0;
     var grid: [8][9]f32 = undefined;
     for (0..8) |y| {
-        const sy = (y * surf.height) / 8;
+        const y0 = (y * surf.height) / 8;
+        const y1 = ((y + 1) * surf.height) / 8;
         for (0..9) |x| {
-            const sx = (x * surf.width) / 9;
-            grid[y][x] = lumaAt(surf, sx, sy);
+            const x0 = (x * surf.width) / 9;
+            const x1 = ((x + 1) * surf.width) / 9;
+            grid[y][x] = boxLuma(surf, x0, x1, y0, y1);
         }
     }
     var bits: u64 = 0;
@@ -33,35 +71,38 @@ pub fn dhash64(surf: *const Surface) u64 {
     return bits;
 }
 
-/// 64-bit Perceptual Hash (32x32 -> 2D DCT top-left 8x8 low-frequency coefficients).
+/// 64-bit Perceptual Hash (box-averaged 32x32 -> separable 2D DCT top-left 8x8 low-frequency coefficients).
 pub fn phash64(surf: *const Surface) u64 {
     if (surf.width < 2 or surf.height < 2) return 0;
     var small: [32][32]f32 = undefined;
     for (0..32) |y| {
-        const sy = (y * surf.height) / 32;
+        const y0 = (y * surf.height) / 32;
+        const y1 = ((y + 1) * surf.height) / 32;
         for (0..32) |x| {
-            const sx = (x * surf.width) / 32;
-            small[y][x] = lumaAt(surf, sx, sy);
+            const x0 = (x * surf.width) / 32;
+            const x1 = ((x + 1) * surf.width) / 32;
+            small[y][x] = boxLuma(surf, x0, x1, y0, y1);
         }
     }
-    // Separable 1D DCT along rows then columns (only first 8 frequencies needed!)
+    // Separable 1D DCT along rows then columns using comptime cosine table
     var row_dct: [32][8]f32 = undefined;
-    const pi_32: f32 = std.math.pi / 32.0;
     for (0..32) |y| {
         for (0..8) |u| {
             var sum: f32 = 0.0;
+            const basis = dct_cos_table[u];
             for (0..32) |x| {
-                sum += small[y][x] * @cos((@as(f32, @floatFromInt(x)) + 0.5) * @as(f32, @floatFromInt(u)) * pi_32);
+                sum += small[y][x] * basis[x];
             }
             row_dct[y][u] = sum;
         }
     }
     var coeffs: [64]f32 = undefined;
     for (0..8) |v| {
+        const basis = dct_cos_table[v];
         for (0..8) |u| {
             var sum: f32 = 0.0;
             for (0..32) |y| {
-                sum += row_dct[y][u] * @cos((@as(f32, @floatFromInt(y)) + 0.5) * @as(f32, @floatFromInt(v)) * pi_32);
+                sum += row_dct[y][u] * basis[y];
             }
             coeffs[v * 8 + u] = sum;
         }
@@ -83,8 +124,8 @@ pub fn sharpnessRoi(surf: *const Surface, rx: usize, ry: usize, rw: usize, rh: u
     if (surf.width < 4 or surf.height < 4) return 0.0;
     const x0 = @max(@as(usize, 1), @min(rx, surf.width - 2));
     const y0 = @max(@as(usize, 1), @min(ry, surf.height - 2));
-    const x1 = @min(surf.width - 1, x0 + @max(@as(usize, 2), rw));
-    const y1 = @min(surf.height - 1, y0 + @max(@as(usize, 2), rh));
+    const x1 = @min(surf.width - 1, x0 +| @max(@as(usize, 2), rw));
+    const y1 = @min(surf.height - 1, y0 +| @max(@as(usize, 2), rh));
     if (x1 <= x0 or y1 <= y0) return 0.0;
 
     var grad_sum: f64 = 0.0;
@@ -230,9 +271,9 @@ pub fn analyzeScene(surf: *const Surface, iso_hint: i64) SceneStats {
 pub fn computeHistogram(surf: *const Surface, out_bytes: []u8) !usize {
     if (out_bytes.len < 4096) return error.BufferTooSmall;
     var bins: [1024]u32 = @splat(0);
-    const step = @max(@as(usize, 1), (surf.width * surf.height) / 160000);
-    var p: usize = 0;
     const total = surf.width * surf.height;
+    const step = @max(@as(usize, 1), total / 160000);
+    var p: usize = 0;
     while (p < total) : (p += step) {
         const i = p * 4;
         const r = surf.pixels[i];

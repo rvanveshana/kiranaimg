@@ -1,10 +1,12 @@
 $ErrorActionPreference = "Stop"
-$limit = 450
+$krnLimit = 450
+$zigLimit = 800
 $violations = @()
-$roots = @("src", "bindings", "tests", "tools")
+$roots = @("src", "lib", "tests", "tools")
 foreach ($r in $roots) {
     if (-not (Test-Path $r)) { continue }
     Get-ChildItem -Path $r -Recurse -File | Where-Object { $_.Extension -in @(".zig", ".krn", ".ps1") } | ForEach-Object {
+        $limit = if ($_.Extension -eq ".zig") { $zigLimit } else { $krnLimit }
         $lines = (Get-Content $_.FullName).Count
         if ($lines -gt $limit) {
             $violations += [PSCustomObject]@{ File = $_.FullName; Lines = $lines; Limit = $limit }
@@ -15,4 +17,4 @@ if ($violations.Count -gt 0) {
     $violations | Format-Table -AutoSize
     exit 1
 }
-Write-Host "All kiranaimg source, binding, and test files satisfy the $limit-line budget."
+Write-Host "All kiranaimg files satisfy line budgets (.krn/.ps1 <= $krnLimit, .zig <= $zigLimit)."

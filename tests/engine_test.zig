@@ -1,22 +1,79 @@
 const std = @import("std");
 const core = @import("kiranaimg_core");
+const c_api = @import("kiranaimg_c_api");
+const c_hdr = @import("kiranaimg_h");
+
 const raw_parser = core.raw_parser;
 const codec = core.codec;
 const analysis = core.analysis;
 const color_studio = core.color_studio;
 
-test "phash, dhash, sharpness and studio grading" {
+fn assertMatchingSignature(comptime ZigFn: type, comptime HeaderFn: type) void {
+    const zi = @typeInfo(ZigFn).@"fn";
+    const hi = @typeInfo(HeaderFn).@"fn";
+    comptime {
+        if (!std.meta.eql(zi.attrs.@"callconv", hi.attrs.@"callconv")) @compileError("calling convention mismatch");
+        if (zi.param_types.len != hi.param_types.len) @compileError("parameter count mismatch");
+        if (@sizeOf(zi.return_type.?) != @sizeOf(hi.return_type.?)) @compileError("return size mismatch");
+        for (zi.param_types, hi.param_types) |zp, hp| {
+            const zt = zp.?;
+            const ht = hp.?;
+            if (@sizeOf(zt) != @sizeOf(ht)) @compileError("param size mismatch");
+            const z_is_ptr = (@typeInfo(zt) == .pointer) or (@typeInfo(zt) == .optional and @typeInfo(@typeInfo(zt).optional.child) == .pointer);
+            const h_is_ptr = (@typeInfo(ht) == .pointer) or (@typeInfo(ht) == .optional and @typeInfo(@typeInfo(ht).optional.child) == .pointer);
+            if (z_is_ptr != h_is_ptr) @compileError("pointer vs scalar parameter mismatch (possible swapped args!)");
+            const z_is_float = @typeInfo(zt) == .float;
+            const h_is_float = @typeInfo(ht) == .float;
+            if (z_is_float != h_is_float) @compileError("float vs integer parameter mismatch");
+        }
+    }
+}
+
+test "C-ABI header kiranaimg.h matches src/c_api.zig 1:1" {
+    comptime {
+        assertMatchingSignature(@TypeOf(c_api.kimg_version), @TypeOf(c_hdr.kimg_version));
+        assertMatchingSignature(@TypeOf(c_api.kimg_ctx_create), @TypeOf(c_hdr.kimg_ctx_create));
+        assertMatchingSignature(@TypeOf(c_api.kimg_ctx_destroy), @TypeOf(c_hdr.kimg_ctx_destroy));
+        assertMatchingSignature(@TypeOf(c_api.kimg_ctx_last_error), @TypeOf(c_hdr.kimg_ctx_last_error));
+        assertMatchingSignature(@TypeOf(c_api.kimg_probe_json), @TypeOf(c_hdr.kimg_probe_json));
+        assertMatchingSignature(@TypeOf(c_api.kimg_probe_into), @TypeOf(c_hdr.kimg_probe_into));
+        assertMatchingSignature(@TypeOf(c_api.kimg_probe_result), @TypeOf(c_hdr.kimg_probe_result));
+        assertMatchingSignature(@TypeOf(c_api.kimg_decode), @TypeOf(c_hdr.kimg_decode));
+        assertMatchingSignature(@TypeOf(c_api.kimg_load_rgba), @TypeOf(c_hdr.kimg_load_rgba));
+        assertMatchingSignature(@TypeOf(c_api.kimg_set_dims), @TypeOf(c_hdr.kimg_set_dims));
+        assertMatchingSignature(@TypeOf(c_api.kimg_width), @TypeOf(c_hdr.kimg_width));
+        assertMatchingSignature(@TypeOf(c_api.kimg_height), @TypeOf(c_hdr.kimg_height));
+        assertMatchingSignature(@TypeOf(c_api.kimg_copy_rgba), @TypeOf(c_hdr.kimg_copy_rgba));
+        assertMatchingSignature(@TypeOf(c_api.kimg_to_tensor_f32), @TypeOf(c_hdr.kimg_to_tensor_f32));
+        assertMatchingSignature(@TypeOf(c_api.kimg_phash64), @TypeOf(c_hdr.kimg_phash64));
+        assertMatchingSignature(@TypeOf(c_api.kimg_dhash64), @TypeOf(c_hdr.kimg_dhash64));
+        assertMatchingSignature(@TypeOf(c_api.kimg_phash_hex), @TypeOf(c_hdr.kimg_phash_hex));
+        assertMatchingSignature(@TypeOf(c_api.kimg_dhash_hex), @TypeOf(c_hdr.kimg_dhash_hex));
+        assertMatchingSignature(@TypeOf(c_api.kimg_set_roi), @TypeOf(c_hdr.kimg_set_roi));
+        assertMatchingSignature(@TypeOf(c_api.kimg_sharpness_roi), @TypeOf(c_hdr.kimg_sharpness_roi));
+        assertMatchingSignature(@TypeOf(c_api.kimg_analyze_scene_json), @TypeOf(c_hdr.kimg_analyze_scene_json));
+        assertMatchingSignature(@TypeOf(c_api.kimg_histogram_u32), @TypeOf(c_hdr.kimg_histogram_u32));
+        assertMatchingSignature(@TypeOf(c_api.kimg_apply_recipe_json), @TypeOf(c_hdr.kimg_apply_recipe_json));
+        assertMatchingSignature(@TypeOf(c_api.kimg_apply_lut3d), @TypeOf(c_hdr.kimg_apply_lut3d));
+        assertMatchingSignature(@TypeOf(c_api.kimg_apply_look), @TypeOf(c_hdr.kimg_apply_look));
+        assertMatchingSignature(@TypeOf(c_api.kimg_save_png), @TypeOf(c_hdr.kimg_save_png));
+        assertMatchingSignature(@TypeOf(c_api.kimg_save_jpg), @TypeOf(c_hdr.kimg_save_jpg));
+    }
+}
+
+test "phash, dhash, sharpness, studio grading, clarity and unaligned LUT/tensor" {
     var surf = try codec.Surface.alloc(std.testing.allocator, 64, 64);
     defer surf.deinit(std.testing.allocator);
 
-    // Draw sharp checkerboard pattern
+    // Draw sharp checkerboard pattern with natural studio lighting gradient
     for (0..64) |y| {
         for (0..64) |x| {
             const idx = (y * 64 + x) * 4;
             const on = ((x / 4) + (y / 4)) % 2 == 0;
-            surf.pixels[idx] = if (on) 220 else 30;
-            surf.pixels[idx + 1] = if (on) 190 else 40;
-            surf.pixels[idx + 2] = if (on) 150 else 50;
+            const grad: u8 = @intCast(((63 - x) * 40) / 64);
+            surf.pixels[idx] = (if (on) @as(u8, 180) else @as(u8, 25)) + grad;
+            surf.pixels[idx + 1] = (if (on) @as(u8, 160) else @as(u8, 30)) + grad;
+            surf.pixels[idx + 2] = (if (on) @as(u8, 130) else @as(u8, 35)) + grad;
             surf.pixels[idx + 3] = 255;
         }
     }
@@ -32,30 +89,86 @@ test "phash, dhash, sharpness and studio grading" {
     const scene = analysis.analyzeScene(&surf, 400);
     try std.testing.expect(scene.mean_luma > 0.2 and scene.mean_luma < 0.8);
 
-    // Identity 33^3 3D-LUT should preserve image identically
+    // Unaligned byte buffer (offset by +1 byte) must work safely with no alignment UB
+    const tensor_backing = try std.testing.allocator.alloc(u8, 3 * 32 * 32 * 4 + 1);
+    defer std.testing.allocator.free(tensor_backing);
+    const written = try codec.toLetterboxTensorF32(&surf, 32, tensor_backing[1..]);
+    try std.testing.expectEqual(@as(usize, 3 * 32 * 32 * 4), written);
+
+    // Identity 33^3 3D-LUT in an unaligned byte buffer should preserve image identically
     const dim: usize = 33;
-    const lut = try std.testing.allocator.alloc(f32, dim * dim * dim * 3);
-    defer std.testing.allocator.free(lut);
+    const lut_backing = try std.testing.allocator.alloc(u8, dim * dim * dim * 3 * 4 + 1);
+    defer std.testing.allocator.free(lut_backing);
+    const lut_f32: [*]align(1) f32 = @ptrCast(lut_backing[1..].ptr);
     for (0..dim) |b| {
         for (0..dim) |g| {
             for (0..dim) |r| {
                 const o = ((b * dim + g) * dim + r) * 3;
-                lut[o] = @as(f32, @floatFromInt(r)) / 32.0;
-                lut[o + 1] = @as(f32, @floatFromInt(g)) / 32.0;
-                lut[o + 2] = @as(f32, @floatFromInt(b)) / 32.0;
+                lut_f32[o] = @as(f32, @floatFromInt(r)) / 32.0;
+                lut_f32[o + 1] = @as(f32, @floatFromInt(g)) / 32.0;
+                lut_f32[o + 2] = @as(f32, @floatFromInt(b)) / 32.0;
             }
         }
     }
     const orig_r0 = surf.pixels[0];
-    try color_studio.applyLut3D(&surf, std.mem.sliceAsBytes(lut));
+    try color_studio.applyLut3D(&surf, lut_backing[1..]);
     try std.testing.expectEqual(orig_r0, surf.pixels[0]);
+
+    // Clarity increases midtone local edge separation
+    var clar_surf = try codec.Surface.alloc(std.testing.allocator, 32, 32);
+    defer clar_surf.deinit(std.testing.allocator);
+    for (0..32) |y| {
+        for (0..32) |x| {
+            const idx = (y * 32 + x) * 4;
+            const v: u8 = if (x < 16) 100 else 155;
+            clar_surf.pixels[idx] = v;
+            clar_surf.pixels[idx + 1] = v;
+            clar_surf.pixels[idx + 2] = v;
+            clar_surf.pixels[idx + 3] = 255;
+        }
+    }
+    const edge_left_before = clar_surf.pixels[(16 * 32 + 15) * 4];
+    const edge_right_before = clar_surf.pixels[(16 * 32 + 16) * 4];
+    color_studio.applyRecipe(&clar_surf, .{ .clarity = 0.8, .strength = 1.0 });
+    try std.testing.expect(clar_surf.pixels[(16 * 32 + 15) * 4] < edge_left_before);
+    try std.testing.expect(clar_surf.pixels[(16 * 32 + 16) * 4] > edge_right_before);
 
     // Positive exposure increases brightness
     color_studio.applyRecipe(&surf, .{ .exposure = 0.5, .strength = 1.0 });
     try std.testing.expect(surf.pixels[0] >= orig_r0);
 }
 
-test "raf and cr3 raw header detection" {
+test "frequency skin polish is symmetric (zero directional smear)" {
+    var surf = try codec.Surface.alloc(std.testing.allocator, 15, 15);
+    defer surf.deinit(std.testing.allocator);
+    for (0..15) |y| {
+        for (0..15) |x| {
+            const idx = (y * 15 + x) * 4;
+            // Symmetric warm skin gradient with a slight central blemish
+            const dx = if (x > 7) x - 7 else 7 - x;
+            const dy = if (y > 7) y - 7 else 7 - y;
+            const bump: u8 = if (dx + dy <= 2) 14 else 0;
+            surf.pixels[idx] = 190 - bump;
+            surf.pixels[idx + 1] = 138 - bump;
+            surf.pixels[idx + 2] = 105 - bump;
+            surf.pixels[idx + 3] = 255;
+        }
+    }
+    color_studio.applyRecipe(&surf, .{ .skin_polish = 1.0, .strength = 1.0 });
+    // Left/right and top/bottom mirrors must match bit-for-bit (proves scratch buffer eliminated in-place smear)
+    for (1..14) |y| {
+        for (1..14) |x| {
+            const a = (y * 15 + x) * 4;
+            const b = (y * 15 + (14 - x)) * 4;
+            const c = ((14 - y) * 15 + x) * 4;
+            try std.testing.expectEqual(surf.pixels[a], surf.pixels[b]);
+            try std.testing.expectEqual(surf.pixels[a], surf.pixels[c]);
+        }
+    }
+}
+
+test "raf, cr3 uuid verification, overflow safety and jpeg segment fallback scan" {
+    // 1. RAF header detection
     var raf: [160]u8 = @splat(0);
     @memcpy(raf[0..16], "FUJIFILMCCD-RAW ");
     std.mem.writeInt(u32, raf[84..88], 128, .big);
@@ -66,4 +179,155 @@ test "raf and cr3 raw header detection" {
     try std.testing.expectEqualStrings("raf", m.format);
     try std.testing.expectEqual(@as(usize, 128), m.preview_offset);
     try std.testing.expectEqual(@as(usize, 24), m.preview_len);
+
+    // 2. Malicious ISO-BMFF 64-bit box size overflow must terminate safely
+    var bad_bmff: [48]u8 = @splat(0);
+    std.mem.writeInt(u32, bad_bmff[0..4], 16, .big);
+    @memcpy(bad_bmff[4..8], "ftyp");
+    @memcpy(bad_bmff[8..12], "crx ");
+    std.mem.writeInt(u32, bad_bmff[16..20], 1, .big);
+    @memcpy(bad_bmff[20..24], "moov");
+    std.mem.writeInt(u64, bad_bmff[24..32], 0xFFFFFFFFFFFFFFFF, .big);
+    const bad_m = raw_parser.inspectBytes(&bad_bmff);
+    try std.testing.expectEqualStrings("cr3", bad_m.format);
+
+    // 3. Non-Canon UUID (e.g. XMP) must NOT be descended as ISO-BMFF; Canon UUID must be parsed
+    var cr3: [128]u8 = @splat(0);
+    std.mem.writeInt(u32, cr3[0..4], 16, .big);
+    @memcpy(cr3[4..8], "ftyp");
+    @memcpy(cr3[8..12], "crx ");
+    // Fake XMP uuid box containing a bogus PRVW inside
+    std.mem.writeInt(u32, cr3[16..20], 64, .big);
+    @memcpy(cr3[20..24], "uuid");
+    @memcpy(cr3[24..40], "\xBE\x7A\xCF\xCB\x97\xA9\x42\xE8\x9C\x71\x99\x94\x91\xE3\xAF\xAC");
+    std.mem.writeInt(u32, cr3[40..44], 40, .big);
+    @memcpy(cr3[44..48], "PRVW");
+    std.mem.writeInt(u32, cr3[60..64], 16, .big);
+    cr3[64] = 0xFF;
+    cr3[65] = 0xD8;
+    const xmp_m = raw_parser.inspectBytes(&cr3);
+    try std.testing.expectEqual(@as(usize, 0), xmp_m.preview_len);
+
+    // 4. fallbackScanLargestJpeg skips APP1 embedded EXIF thumbnail EOI (0xFF 0xD9) and handles 0xFF fill bytes
+    const total_len: usize = 20 * 1024;
+    const blob = try std.testing.allocator.alloc(u8, total_len);
+    defer std.testing.allocator.free(blob);
+    @memset(blob, 0x11);
+    const j_start: usize = 128;
+    var p: usize = j_start;
+    // SOI
+    blob[p] = 0xFF;
+    blob[p + 1] = 0xD8;
+    p += 2;
+    // Consecutive 0xFF fill bytes + APP1 containing an embedded thumbnail with 0xFF 0xD9!
+    blob[p] = 0xFF;
+    blob[p + 1] = 0xFF;
+    blob[p + 2] = 0xE1;
+    std.mem.writeInt(u16, blob[p + 3 ..][0..2], 24, .big);
+    blob[p + 10] = 0xFF;
+    blob[p + 11] = 0xD8;
+    blob[p + 16] = 0xFF;
+    blob[p + 17] = 0xD9; // inner EXIF thumbnail EOI that naive scanners wrongly stop at!
+    p += 3 + 24;
+    // SOS marker
+    blob[p] = 0xFF;
+    blob[p + 1] = 0xDA;
+    std.mem.writeInt(u16, blob[p + 2 ..][0..2], 4, .big);
+    p += 6;
+    // Byte-stuffed 0xFF 0x00 inside scan data
+    blob[p + 100] = 0xFF;
+    blob[p + 101] = 0x00;
+    // Real EOI near end of blob
+    const j_end = total_len - 16;
+    blob[j_end - 2] = 0xFF;
+    blob[j_end - 1] = 0xD9;
+
+    const scan_m = raw_parser.inspectBytes(blob);
+    try std.testing.expectEqual(j_start, scan_m.preview_offset);
+    try std.testing.expectEqual(j_end - j_start, scan_m.preview_len);
 }
+
+test "dimension bounds, C-ABI NULL safety, stale EXIF clearing, 16-bit ROI and recipe JSON" {
+    try std.testing.expectError(error.InvalidDimensions, codec.Surface.alloc(std.testing.allocator, 0, 10));
+    try std.testing.expectError(error.InvalidDimensions, codec.Surface.alloc(std.testing.allocator, 70000, 10));
+
+    const ctx = c_api.kimg_ctx_create() orelse return error.OutOfMemory;
+    defer c_api.kimg_ctx_destroy(ctx);
+
+    // NULL string arguments must fail gracefully without crashing
+    try std.testing.expectEqual(@as(i64, -1), c_api.kimg_probe_into(ctx, null));
+    try std.testing.expectEqualStrings("{}", std.mem.span(c_api.kimg_probe_result(ctx)));
+    try std.testing.expectEqual(@as(i64, -1), c_api.kimg_decode(ctx, 0, null));
+    try std.testing.expectEqual(@as(i64, -1), c_api.kimg_apply_recipe_json(ctx, null));
+    try std.testing.expectEqual(@as(i64, -1), c_api.kimg_apply_look(ctx, 50, null));
+    try std.testing.expectEqual(@as(i64, -1), c_api.kimg_save_png(ctx, null));
+    try std.testing.expectEqual(@as(i64, -1), c_api.kimg_save_jpg(ctx, 90, null));
+
+    // Large image (> 2048px wide) with sharp pattern ONLY on the right side (x >= 2200)
+    const w: i64 = 2500;
+    const h: i64 = 32;
+    try std.testing.expectEqual(w * h * 4, c_api.kimg_set_dims(ctx, w, h));
+    const px = try std.testing.allocator.alloc(u8, @intCast(w * h * 4));
+    defer std.testing.allocator.free(px);
+    for (0..@as(usize, @intCast(h))) |y| {
+        for (0..@as(usize, @intCast(w))) |x| {
+            const idx = (y * @as(usize, @intCast(w)) + x) * 4;
+            const v: u8 = if (x >= 2200 and (((x / 2) + (y / 2)) % 2 == 0)) 240 else if (x >= 2200) 20 else 128;
+            px[idx] = v;
+            px[idx + 1] = v;
+            px[idx + 2] = v;
+            px[idx + 3] = 255;
+        }
+    }
+    try std.testing.expectEqual(w * h * 4, c_api.kimg_load_rgba(ctx, px.ptr, px.len));
+
+    // Direct 16-bit packed ROI (x=2200, y=2, w=250, h=28)
+    const packed_right: i64 = @bitCast((@as(u64, 2200) << 48) | (@as(u64, 2) << 32) | (@as(u64, 250) << 16) | @as(u64, 28));
+    const packed_left: i64 = @bitCast((@as(u64, 10) << 48) | (@as(u64, 2) << 32) | (@as(u64, 250) << 16) | @as(u64, 28));
+    const sharp_right = c_api.kimg_sharpness_roi(ctx, packed_right);
+    const sharp_left = c_api.kimg_sharpness_roi(ctx, packed_left);
+    try std.testing.expect(sharp_right > 0.3);
+    try std.testing.expect(sharp_left < 0.05);
+
+    // Stored ROI via kimg_set_roi + kimg_sharpness_roi(ctx, -1) matches identically
+    try std.testing.expectEqual(@as(i64, 0), c_api.kimg_set_roi(ctx, (2200 * 65536) + 2, (250 * 65536) + 28));
+    try std.testing.expectApproxEqAbs(sharp_right, c_api.kimg_sharpness_roi(ctx, -1), 1e-9);
+
+    // Recipe JSON supports "warmth" alias and rejects malformed JSON
+    try std.testing.expectEqual(@as(i64, -2), c_api.kimg_apply_recipe_json(ctx, "{bad json"));
+    try std.testing.expectEqual(@as(i64, 0), c_api.kimg_apply_recipe_json(ctx, "{\"warmth\": 0.25, \"clarity\": 0.2}"));
+
+    // Hash integer and hex exports match
+    const ph_int: u64 = @bitCast(c_api.kimg_phash64(ctx));
+    const dh_int: u64 = @bitCast(c_api.kimg_dhash64(ctx));
+    var expected_ph: [16]u8 = undefined;
+    var expected_dh: [16]u8 = undefined;
+    _ = try std.fmt.bufPrint(&expected_ph, "{x:0>16}", .{ph_int});
+    _ = try std.fmt.bufPrint(&expected_dh, "{x:0>16}", .{dh_int});
+    try std.testing.expectEqualStrings(&expected_ph, std.mem.span(c_api.kimg_phash_hex(ctx)));
+    try std.testing.expectEqualStrings(&expected_dh, std.mem.span(c_api.kimg_dhash_hex(ctx)));
+
+    // Missing file probe clears prior json_buf and returns -1 (no stale EXIF!)
+    try std.testing.expectEqual(@as(i64, -1), c_api.kimg_probe_into(ctx, "definitely_missing_kiranaimg_test_file_987654.cr3"));
+    try std.testing.expectEqualStrings("{}", std.mem.span(c_api.kimg_probe_result(ctx)));
+}
+
+test "bilinear letterbox tensor produces smooth interpolation" {
+    var surf = try codec.Surface.alloc(std.testing.allocator, 2, 2);
+    defer surf.deinit(std.testing.allocator);
+    // Left column black (0), right column white (255)
+    for (0..2) |y| {
+        const o0 = (y * 2 + 0) * 4;
+        const o1 = (y * 2 + 1) * 4;
+        surf.pixels[o0..][0..4].* = .{ 0, 0, 0, 255 };
+        surf.pixels[o1..][0..4].* = .{ 255, 255, 255, 255 };
+    }
+    var out: [3 * 4 * 4 * 4]u8 = undefined;
+    _ = try codec.toLetterboxTensorF32(&surf, 4, &out);
+    const f: [*]align(1) const f32 = @ptrCast(&out[0]);
+    // Columns 0 < 1 < 2 < 3 must strictly increase under bilinear interpolation (nearest would plateau)
+    try std.testing.expect(f[0] < f[1]);
+    try std.testing.expect(f[1] < f[2]);
+    try std.testing.expect(f[2] < f[3]);
+}
+
