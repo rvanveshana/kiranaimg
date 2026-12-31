@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/</loc><priority>1.0</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/api-reference/</loc><priority>0.8</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/architecture/</loc><priority>0.8</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/cookbook-and-features/</loc><priority>0.8</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/studio-color-gallery/</loc><priority>0.8</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/use-cases-and-advantages/</loc><priority>0.8</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg-loader/</loc><priority>0.8</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/index.html</loc></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guide_api-reference.html</loc></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guide_architecture.html</loc></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guide_cookbook-and-features.html</loc></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guide_use-cases-and-advantages.html</loc></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guide_studio-color-gallery.html</loc></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/api_kiranaimg.html</loc></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/api_kiranaimg_loader.html</loc></url>
 </urlset>
