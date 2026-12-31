@@ -5,6 +5,8 @@ zig-out/
 *.lib
 *.png
 *.jpg
+!docs/assets/*.png
+!docs/assets/*.jpg
 .idea/
 
 .kirana/
