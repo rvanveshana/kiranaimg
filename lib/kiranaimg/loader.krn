@@ -1,8 +1,17 @@
 # kirana: language=en
-# kiranaimg/loader.krn — Cross-OS native kiranaimg library discovery (runtime-cached by kirana.ffi).
+## kiranaimg.loader — Cross-OS native kiranaimg shared library discovery.
+##
+## Probes an explicit override path, the `KIRANAIMG_LIB` environment variable,
+## and standard Windows (`.dll`), Linux (`.so`), and macOS (`.dylib`) locations
+## (runtime-cached by `kirana.ffi`).
 
 from kirana.ffi import open as ffi_open
 
+## Discovers and opens the native `kiranaimg` shared library via `kirana.ffi.open`.
+## Checks `explicit_path`, the `KIRANAIMG_LIB` environment variable, and common relative build/dist paths.
+## @param explicit_path: Optional explicit filesystem path to the native kiranaimg library (auto-discovered when empty).
+## @returns Non-negative FFI library handle returned by `kirana.ffi.open`.
+## @raises RuntimeError: If none of the candidate library paths can be loaded.
 def load_native(explicit_path: str = "") -> int:
     candidates = []
     if explicit_path != "":
