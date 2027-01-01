@@ -1,287 +1,762 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0c10'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%2314b8a6'/%3E%3Cg stroke='%2314b8a6' stroke-width='4' stroke-linecap='round'%3E%3Cline x1='32' y1='8' x2='32' y2='16'/%3E%3Cline x1='32' y1='48' x2='32' y2='56'/%3E%3Cline x1='8' y1='32' x2='16' y2='32'/%3E%3Cline x1='48' y1='32' x2='56' y2='32'/%3E%3Cline x1='15' y1='15' x2='21' y2='21'/%3E%3Cline x1='43' y1='43' x2='49' y2='49'/%3E%3Cline x1='49' y1='15' x2='43' y2='21'/%3E%3Cline x1='21' y1='43' x2='15' y2='49'/%3E%3C/g%3E%3C/svg%3E"><title>kiranaimg &mdash; KiranaIMG</title><meta name="description" content="kiranaimg — Universal RAW/EXIF, Shrink-on-Load Decode, Perceptual Hashing &amp; Linear-Light Studio Color Engine.
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0c10'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%2314b8a6'/%3E%3Cg stroke='%2314b8a6' stroke-width='4' stroke-linecap='round'%3E%3Cline x1='32' y1='8' x2='32' y2='16'/%3E%3Cline x1='32' y1='48' x2='32' y2='56'/%3E%3Cline x1='8' y1='32' x2='16' y2='32'/%3E%3Cline x1='48' y1='32' x2='56' y2='32'/%3E%3Cline x1='15' y1='15' x2='21' y2='21'/%3E%3Cline x1='43' y1='43' x2='49' y2='49'/%3E%3Cline x1='49' y1='15' x2='43' y2='21'/%3E%3Cline x1='21' y1='43' x2='15' y2='49'/%3E%3C/g%3E%3C/svg%3E"><title>kiranaimg &mdash; KiranaIMG</title><meta name="description" content="kiranaimg — Native RAW/EXIF, Shrink-on-Load Decode, Perceptual Hashing &amp; Linear-Light Studio Color Engine.
 
-Provides `ImageContext` for sub-millisecond JPEG/PNG/BMP and camera RAW (`CR3`, `CR2`, `NEF`, `ARW`,
-`DNG`, `RAF`, `ORF`, `RW2`) metadata inspection, SIMD area-averaged shrink-on-load decoding,
-perceptual hashing, ROI Tenengrad focus sharpness, bilinear ONNX tensor preparation, and
-linear-light studio color grading with 33^3 tetrahedral 3D-LUTs and frequency-separation skin polish."><meta name="author" content="Ravikirana Byadarahalli"><meta name="theme-color" content="#0a0c10"><meta name="robots" content="index, follow"><link rel="canonical" href="https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg/"><meta property="og:type" content="website"><meta property="og:site_name" content="KiranaIMG"><meta property="og:title" content="kiranaimg &mdash; KiranaIMG"><meta property="og:description" content="kiranaimg — Universal RAW/EXIF, Shrink-on-Load Decode, Perceptual Hashing &amp; Linear-Light Studio Color Engine.
+Provides `ImageContext` and `create_image_context()` backed by the zero-dependency
+Zig imaging core (`kiranaimg.dll` / `libkiranaimg.so` / `libkiranaimg.dylib`).
+Capabilities include bounded 256 KB EXIF and camera RAW (`CR3`, `CR2`, `NEF`,
+`ARW`, `DNG`, `RAF`, `ORF`, `RW2`) metadata probing, SIMD area-averaged
+shrink-on-load decoding with automatic EXIF orientation (`1..8`), box-averaged
+`pHash64`/`dHash64` perceptual hashing, 65,535 px ROI Tenengrad focus scoring,
+bilinear CLIP-normalized `NCHW f32` tensor export, 1024-bin RGB+Luma histograms,
+linear-light studio color grading with local midtone clarity and frequency-separation
+skin polish, built-in studio look presets, and 33x33x33 tetrahedral 3D-LUTs."><meta name="author" content="Ravikirana Byadarahalli"><meta name="theme-color" content="#0a0c10"><meta name="robots" content="index, follow"><link rel="canonical" href="https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg/"><meta property="og:type" content="website"><meta property="og:site_name" content="KiranaIMG"><meta property="og:title" content="kiranaimg &mdash; KiranaIMG"><meta property="og:description" content="kiranaimg — Native RAW/EXIF, Shrink-on-Load Decode, Perceptual Hashing &amp; Linear-Light Studio Color Engine.
 
-Provides `ImageContext` for sub-millisecond JPEG/PNG/BMP and camera RAW (`CR3`, `CR2`, `NEF`, `ARW`,
-`DNG`, `RAF`, `ORF`, `RW2`) metadata inspection, SIMD area-averaged shrink-on-load decoding,
-perceptual hashing, ROI Tenengrad focus sharpness, bilinear ONNX tensor preparation, and
-linear-light studio color grading with 33^3 tetrahedral 3D-LUTs and frequency-separation skin polish."><meta property="og:url" content="https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg/"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="kiranaimg &mdash; KiranaIMG"><meta name="twitter:description" content="kiranaimg — Universal RAW/EXIF, Shrink-on-Load Decode, Perceptual Hashing &amp; Linear-Light Studio Color Engine.
+Provides `ImageContext` and `create_image_context()` backed by the zero-dependency
+Zig imaging core (`kiranaimg.dll` / `libkiranaimg.so` / `libkiranaimg.dylib`).
+Capabilities include bounded 256 KB EXIF and camera RAW (`CR3`, `CR2`, `NEF`,
+`ARW`, `DNG`, `RAF`, `ORF`, `RW2`) metadata probing, SIMD area-averaged
+shrink-on-load decoding with automatic EXIF orientation (`1..8`), box-averaged
+`pHash64`/`dHash64` perceptual hashing, 65,535 px ROI Tenengrad focus scoring,
+bilinear CLIP-normalized `NCHW f32` tensor export, 1024-bin RGB+Luma histograms,
+linear-light studio color grading with local midtone clarity and frequency-separation
+skin polish, built-in studio look presets, and 33x33x33 tetrahedral 3D-LUTs."><meta property="og:url" content="https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg/"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="kiranaimg &mdash; KiranaIMG"><meta name="twitter:description" content="kiranaimg — Native RAW/EXIF, Shrink-on-Load Decode, Perceptual Hashing &amp; Linear-Light Studio Color Engine.
 
-Provides `ImageContext` for sub-millisecond JPEG/PNG/BMP and camera RAW (`CR3`, `CR2`, `NEF`, `ARW`,
-`DNG`, `RAF`, `ORF`, `RW2`) metadata inspection, SIMD area-averaged shrink-on-load decoding,
-perceptual hashing, ROI Tenengrad focus sharpness, bilinear ONNX tensor preparation, and
-linear-light studio color grading with 33^3 tetrahedral 3D-LUTs and frequency-separation skin polish."><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"kiranaimg - KiranaIMG","description":"kiranaimg — Universal RAW/EXIF, Shrink-on-Load Decode, Perceptual Hashing &amp; Linear-Light Studio Color Engine.
-
-Provides `ImageContext` for sub-millisecond JPEG/PNG/BMP and camera RAW (`CR3`, `CR2`, `NEF`, `ARW`,
-`DNG`, `RAF`, `ORF`, `RW2`) metadata inspection, SIMD area-averaged shrink-on-load decoding,
-perceptual hashing, ROI Tenengrad focus sharpness, bilinear ONNX tensor preparation, and
-linear-light studio color grading with 33^3 tetrahedral 3D-LUTs and frequency-separation skin polish.","url":"https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg/","author":{"@type":"Person","name":"Ravikirana Byadarahalli"},"publisher":{"@type":"Organization","name":"RV Anveshana","url":"https://rvanveshana.com"}}</script><style>:root{--bg:#0a0c10;--surface:#11151d;--surface2:#171e2b;--surface3:#1e293b;--border:#243044;--text:#e6edf3;--muted:#94a3b8;--accent:#f59e0b;--tok-kw:#ff7b72;--tok-str:#a5d6ff;--tok-num:#79c0ff;--tok-com:#8b949e;--tok-fn:#d2a8ff;--tok-ty:#ffa657;--tok-dec:#7ee787;}body.light{--bg:#f8fafc;--surface:#ffffff;--surface2:#f1f5f9;--surface3:#e2e8f0;--border:#cbd5e1;--text:#0f172a;--muted:#475569;--tok-kw:#cf222e;--tok-str:#0a3069;--tok-num:#0550ae;--tok-com:#6e7781;--tok-fn:#8250df;--tok-ty:#953800;--tok-dec:#116329;}*{box-sizing:border-box}html,body{margin:0;padding:0;max-width:100%;overflow-x:clip;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.68;scroll-behavior:smooth}a{color:var(--accent);text-underline-offset:2px}img{max-width:100%;height:auto}header{position:sticky;top:0;z-index:50;height:56px;width:100%;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:var(--surface);border-bottom:1px solid var(--border);gap:8px}.brand-wrap{display:flex;align-items:center;gap:8px;min-width:0}.brand{font-weight:700;color:var(--accent);text-decoration:none;font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top-right{display:flex;align-items:center;gap:8px;flex-shrink:0}.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;cursor:pointer;text-decoration:none;flex-shrink:0}.icon-btn:hover{border-color:var(--accent);color:var(--accent)}.menu-btn{display:none}.search-trigger{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;background:var(--surface2);color:var(--muted);border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:.85rem}.search-trigger:hover{border-color:var(--accent);color:var(--text)}.search-trigger kbd{font-size:.7rem;padding:1px 5px;border:1px solid var(--border);border-radius:4px;background:var(--surface)}select.ver{height:34px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:0 8px;font-size:.84rem;cursor:pointer;max-width:94px}.ver-banner{background:#422006;color:#fef3c7;border-bottom:1px solid #92400e;text-align:center;padding:8px 14px;font-size:.86rem}.ver-banner a{color:#fde68a;font-weight:700}.layout{display:flex;align-items:flex-start;width:100%;min-height:calc(100vh - 56px)}aside.sidebar{width:265px;flex-shrink:0;position:sticky;top:56px;height:calc(100vh - 56px);background:var(--surface);border-right:1px solid var(--border);padding:16px;overflow-y:auto}aside.sidebar h3{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:16px 0 6px}aside.sidebar a{display:block;padding:6px 10px;border-radius:6px;color:var(--text);text-decoration:none;font-size:.9rem}aside.sidebar a:hover,aside.sidebar a.active{background:var(--surface2);color:var(--accent);font-weight:600}main{flex:1;min-width:0;max-width:880px;padding:28px 36px;margin:0 auto}main h1{font-size:1.95rem;line-height:1.25;margin-top:0}main h2,main h3,section.api-card{scroll-margin-top:72px}main h2{margin-top:2rem;padding-bottom:6px;border-bottom:1px solid var(--border)}nav.toc{width:230px;flex-shrink:0;padding:24px 16px;border-left:1px solid var(--border);font-size:.83rem;position:sticky;top:56px;height:calc(100vh - 56px);overflow-y:auto}nav.toc h3{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 10px}nav.toc>a{display:block;padding:4px 0 4px 10px;border-left:2px solid transparent;color:var(--muted);text-decoration:none;transition:color .15s,border-color .15s}nav.toc>a.toc-h3{padding-left:20px}nav.toc>a:hover{color:var(--text)}nav.toc>a.active{color:var(--accent);border-left-color:var(--accent);font-weight:600}.badge-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 14px}.badge-link{display:inline-flex;line-height:1}.badge-link img{height:22px;border-radius:4px}.doc-figure{margin:18px 0;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;text-align:center}.doc-figure img{border-radius:6px;display:block;margin:0 auto}.doc-figure figcaption{margin-top:8px;font-size:.82rem;color:var(--muted)}.mermaid-card{margin:16px 0;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow-x:auto;text-align:center}.api-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}.api-header h1{margin:0}.kind-pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.68rem;font-weight:700;letter-spacing:.07em;vertical-align:middle}.kind-mod{background:rgba(20,184,166,.16);color:#2dd4bf;border:1px solid rgba(20,184,166,.4)}.kind-cls{background:rgba(245,158,11,.16);color:#fbbf24;border:1px solid rgba(245,158,11,.4)}.kind-mth{background:rgba(99,102,241,.16);color:#818cf8;border:1px solid rgba(99,102,241,.4)}.kind-fn{background:rgba(16,185,129,.16);color:#34d399;border:1px solid rgba(16,185,129,.4)}.api-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 20px;margin:16px 0;overflow-x:auto}.sig{font-family:ui-monospace,Consolas,monospace;font-size:.96rem;padding-bottom:10px;border-bottom:1px solid var(--border);margin-bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.sig-sm{font-family:ui-monospace,Consolas,monospace;font-size:.88rem;color:var(--text);margin-bottom:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.sig-call{display:inline;word-break:break-word}.method-item{border-left:3px solid var(--accent);background:rgba(255,255,255,.015);border-radius:0 8px 8px 0;padding:12px 14px;margin:14px 0}.sym-name{color:var(--tok-fn);font-weight:700}.arg-name{color:var(--text);font-weight:600}.arg-punct{color:var(--muted)}.arg-def{color:var(--tok-num)}.kw{color:var(--tok-kw);font-weight:700}.ty{color:var(--tok-ty);font-weight:600}.arr{color:var(--muted)}.base-cls{color:var(--tok-ty)}.kdoc-summary p{margin:.4rem 0 .8rem}.kdoc-sec h4{font-size:.76rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:12px 0 6px}.kdoc-ret{display:flex;align-items:baseline;gap:10px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin:10px 0;font-size:.9rem}.ret-lbl{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);flex-shrink:0}.err-ty{color:var(--tok-kw)}.badge-dep{display:inline-block;background:#7f1d1d;color:#fecaca;padding:3px 9px;border-radius:6px;font-size:.8rem;margin-bottom:8px}.callout{border-left:4px solid var(--accent);background:var(--surface);border-radius:8px;padding:10px 14px;margin:14px 0}.callout-title{font-weight:700;font-size:.75rem;letter-spacing:.07em;margin-bottom:4px;color:var(--accent)}.callout-warning{border-left-color:#f59e0b}.callout-warning .callout-title{color:#f59e0b}.callout-important{border-left-color:#a855f7}.callout-important .callout-title{color:#a855f7}.code-wrap{position:relative;margin:14px 0;max-width:100%}.code-lang{position:absolute;top:6px;left:12px;font-size:.69rem;text-transform:uppercase;color:var(--muted);letter-spacing:.06em}pre{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:28px 14px 14px;overflow-x:auto;font-size:.85rem;line-height:1.55;max-width:100%}.copy-btn{position:absolute;top:6px;right:8px;background:var(--surface);color:var(--muted);border:1px solid var(--border);border-radius:5px;padding:2px 8px;font-size:.73rem;cursor:pointer}.copy-btn:hover{color:var(--text);border-color:var(--accent)}code{background:rgba(20,184,166,.12);color:#5eead4;border:1px solid rgba(20,184,166,.28);padding:1px 6px;border-radius:5px;font-family:ui-monospace,Consolas,monospace;font-size:.86em;font-weight:500}body.light code{background:#f0fdfa;color:#0f766e;border-color:#99f6e4}pre code,body.light pre code{background:none;color:inherit;border:none;padding:0;font-weight:400}.tok-kw{color:var(--tok-kw);font-weight:600}.tok-str{color:var(--tok-str)}.tok-num{color:var(--tok-num)}.tok-com{color:var(--tok-com);font-style:italic}.tok-fn{color:var(--tok-fn)}.tok-ty{color:var(--tok-ty)}.tok-dec{color:var(--tok-dec)}.table-wrap{overflow-x:auto;margin:14px 0;max-width:100%;border:1px solid var(--border);border-radius:10px}table{width:100%;border-collapse:collapse;font-size:.9rem}thead th{background:var(--surface3);color:var(--text);font-size:.76rem;text-transform:uppercase;letter-spacing:.06em;font-weight:700;padding:10px 12px;text-align:left;border-bottom:2px solid var(--accent)}tbody td{padding:9px 12px;border-top:1px solid var(--border);vertical-align:top}tbody tr:nth-child(even){background:rgba(255,255,255,.02)}body.light tbody tr:nth-child(even){background:#f8fafc}tbody tr:hover{background:rgba(20,184,166,.06)}tbody td:first-child code{color:var(--accent);font-weight:600;background:rgba(20,184,166,.1);border-color:rgba(20,184,166,.3)}.pager{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:34px}.pager-card{display:block;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px;text-decoration:none;color:var(--text)}.pager-card small{display:block;color:var(--muted);font-size:.76rem}.pager-card.right{text-align:right}.pager-card:hover{border-color:var(--accent)}#search-modal{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:flex-start;justify-content:center;padding:70px 14px 20px;z-index:100}#search-modal.open{display:flex}.search-box{width:100%;max-width:560px;background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;box-shadow:0 20px 48px rgba(0,0,0,.45)}.search-head{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border)}.search-head input{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-size:.96rem}#search-hits{max-height:360px;overflow-y:auto;padding:8px}#search-hits a{display:block;padding:8px 10px;border-radius:7px;color:var(--text);text-decoration:none}#search-hits a:hover{background:var(--surface2)}#search-hits .s-kind{margin-left:8px;font-size:.72rem;text-transform:uppercase;color:var(--accent)}#search-hits small{display:block;color:var(--muted);font-size:.8rem;margin-top:2px}.s-empty{padding:14px;color:var(--muted);font-size:.88rem;text-align:center}#nav-overlay{display:none;position:fixed;inset:56px 0 0 0;background:rgba(0,0,0,.5);z-index:55}#nav-overlay.open{display:block}footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--border);color:var(--muted);font-size:.82rem;line-height:1.6}@media(max-width:1120px){nav.toc{display:none}}@media(max-width:820px){.menu-btn{display:inline-flex}.search-label,.search-trigger kbd{display:none}.search-trigger{width:34px;padding:0;justify-content:center}header{padding:0 10px;gap:6px}.top-right{gap:6px}aside.sidebar{display:none;position:fixed;top:56px;left:0;bottom:0;width:270px;max-width:84vw;z-index:60}aside.sidebar.open{display:block}main{padding:18px 14px;width:100%}main h1{font-size:1.55rem}.pager{grid-template-columns:1fr}}@keyframes ko-rot{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}@keyframes ko-rot-rev{0%{transform:rotate(360deg)}100%{transform:rotate(0deg)}}@keyframes ko-marquee{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(-33.333%,0,0)}}.ko-gallery{position:relative;margin:42px 0 18px;border-radius:18px;background:#080a0f;color:#f1f5f9;border:1px solid #1e293b;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.28)}.ko-horizon{position:absolute;top:0;left:12%;right:12%;height:1px;background:linear-gradient(90deg,transparent,#f59e0b 35%,#14b8a6 65%,transparent);opacity:.9}.ko-nebula{position:absolute;inset:0;background:radial-gradient(60% 55% at 50% 0%,rgba(245,158,11,.13),transparent 68%),radial-gradient(50% 50% at 50% 100%,rgba(20,184,166,.12),transparent 70%);pointer-events:none}.ko-wrap{position:relative;z-index:1;padding:34px 28px 26px;text-align:center}.ko-hdr{margin-bottom:26px}.ko-eyebrow{display:inline-block;font-size:.66rem;font-weight:800;letter-spacing:.2em;color:#5eead4;margin-bottom:6px}.ko-hdr h2{margin:0!important;padding:0!important;border:none!important;font-size:1.38rem;font-weight:700;color:#f8fafc;letter-spacing:-.01em}.ko-orbit-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;max-width:680px;margin:0 auto}.ko-hero-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:210px;padding:24px 18px;border-radius:16px;background:radial-gradient(220px circle at var(--mx,50%) var(--my,50%),rgba(245,158,11,.16),transparent 70%),rgba(17,22,33,.82);border:1px solid rgba(148,163,184,.18);text-decoration:none;color:#f8fafc;overflow:hidden;transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;transform-style:preserve-3d}.ko-hero-tile:hover{border-color:rgba(245,158,11,.55);box-shadow:0 16px 38px rgba(0,0,0,.45),0 0 28px rgba(245,158,11,.14)}.ko-rings{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}.ko-ring{position:absolute;border-radius:50%;border:1px solid rgba(148,163,184,.13)}.ko-ring.r1{width:118px;height:118px;animation:ko-rot 18s linear infinite}.ko-ring.r2{width:168px;height:168px;border-style:dashed;border-color:rgba(94,234,212,.14);animation:ko-rot-rev 28s linear infinite}.ko-ring i{position:absolute;top:-3px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#f59e0b;box-shadow:0 0 10px #f59e0b}.ko-ring.r2 i{background:#14b8a6;box-shadow:0 0 10px #14b8a6;width:5px;height:5px;top:-2.5px}.ko-core{position:relative;z-index:2;width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:12px;background:radial-gradient(circle at 30% 30%,rgba(30,41,59,.95),rgba(9,11,16,.98));border:1px solid rgba(255,255,255,.14);box-shadow:0 0 30px rgba(20,184,166,.22);margin-bottom:14px;transition:transform .22s ease,box-shadow .22s ease}.ko-hero-tile:hover .ko-core{transform:scale(1.07);box-shadow:0 0 38px rgba(245,158,11,.35)}.ko-emblem{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}.ko-brand{position:relative;z-index:2;font-size:1.12rem;font-weight:700;letter-spacing:-.01em;color:#f8fafc}.ko-tier-tag{position:relative;z-index:2;margin-top:5px;font-size:.6rem;font-weight:800;letter-spacing:.16em;color:#fbbf24}.ko-open-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:210px;padding:24px 18px;border-radius:16px;background:radial-gradient(220px circle at var(--mx,50%) var(--my,50%),rgba(20,184,166,.13),transparent 70%),rgba(15,20,30,.45);border:1px dashed rgba(148,163,184,.28);text-decoration:none;color:#cbd5e1;transition:border-color .2s,color .2s,background .2s}.ko-open-tile:hover{border-color:#5eead4;color:#f8fafc;background:rgba(20,184,166,.07)}.ko-plus{width:46px;height:46px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:300;color:#5eead4;border:1px solid rgba(94,234,212,.35);margin-bottom:12px;transition:transform .2s,box-shadow .2s}.ko-open-tile:hover .ko-plus{transform:rotate(90deg) scale(1.06);box-shadow:0 0 20px rgba(20,184,166,.35)}.ko-open-tile strong{font-size:1rem;font-weight:700;color:#f8fafc}.ko-open-sub{margin-top:4px;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8}.ko-gold-wrap,.ko-backers-wrap{margin-top:22px}.ko-sub-lbl{font-size:.63rem;font-weight:800;letter-spacing:.16em;color:#64748b;margin-bottom:10px}.ko-gold-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;max-width:680px;margin:0 auto}.ko-gold-tile{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 14px;border-radius:11px;background:rgba(17,22,33,.75);border:1px solid rgba(148,163,184,.14);color:#e2e8f0;text-decoration:none;font-size:.88rem;font-weight:600;transition:border-color .16s,transform .16s}.ko-gold-tile:hover{border-color:#5eead4;transform:translateY(-1px)}.ko-gold-logo{max-height:24px;max-width:90px;object-fit:contain}.ko-mono{font-weight:800;font-size:1.1rem;color:#5eead4}.ko-mono-sm{font-weight:800;font-size:.8rem;color:#5eead4}.ko-marquee{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}.ko-marquee-track{display:flex;width:max-content;gap:12px;animation:ko-marquee 24s linear infinite}.ko-marquee:hover .ko-marquee-track{animation-play-state:paused}.ko-backer{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;background:rgba(17,22,33,.85);border:1px solid rgba(148,163,184,.16);color:#e2e8f0;text-decoration:none;font-size:.8rem;font-weight:600;white-space:nowrap}.ko-backer:hover{border-color:#fbbf24}.ko-av,.ko-av-t{width:20px;height:20px;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;font-size:.64rem;font-weight:800;background:rgba(245,158,11,.18);color:#fbbf24}.ko-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin-top:24px;padding-top:18px;border-top:1px solid rgba(148,163,184,.14)}.ko-act{display:inline-flex;align-items:center;gap:6px;padding:7px 15px;border-radius:999px;font-size:.8rem;font-weight:600;text-decoration:none;transition:transform .15s,border-color .15s,background .15s}.ko-act:hover{transform:translateY(-1px)}.ko-act-warm{background:rgba(245,158,11,.14);color:#fde68a!important;border:1px solid rgba(245,158,11,.42)}.ko-act-warm:hover{background:rgba(245,158,11,.24)}.ko-act-ghost{background:rgba(255,255,255,.04);color:#cbd5e1!important;border:1px solid rgba(148,163,184,.22)}.ko-act-ghost:hover{border-color:#5eead4;color:#f8fafc!important}.ko-rail{margin-top:20px;padding-top:14px;border-top:1px solid var(--border)}.ko-rail-lbl{font-size:.64rem;font-weight:800;letter-spacing:.14em;color:var(--muted);margin-bottom:8px}.ko-rail-tile{display:none;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:14px 10px;border-radius:12px;background:#0a0d14;border:1px solid #1e293b;text-decoration:none;color:#f8fafc;transition:border-color .18s,transform .18s,box-shadow .18s}.ko-rail-tile.active{display:flex}.ko-rail-tile:hover{border-color:rgba(245,158,11,.55);transform:translateY(-1px);box-shadow:0 8px 22px rgba(0,0,0,.28)}.ko-rail-orb{width:44px;height:44px;border-radius:50%;padding:7px;background:rgba(30,41,59,.75);border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center}.ko-rail-logo{max-width:100%;max-height:100%;object-fit:contain}.ko-rail-tile strong{font-size:.86rem;font-weight:700;color:#f8fafc}.ko-rail-tier{font-size:.58rem;font-weight:800;letter-spacing:.13em;color:#fbbf24}.ko-rail-dots{display:flex;justify-content:center;gap:5px;margin-top:7px}.ko-rail-dot{width:14px;height:3px;border-radius:3px;border:none;background:var(--border);cursor:pointer;padding:0}.ko-rail-dot.active{background:var(--accent);width:22px}.ko-rail-join{display:block;margin-top:8px;text-align:center;font-size:.73rem;font-weight:600;color:var(--muted)!important;text-decoration:none;padding:5px 8px;border-radius:8px;border:1px solid var(--border);transition:color .15s,border-color .15s}.ko-rail-join:hover{color:var(--accent)!important;border-color:var(--accent)}.ko-mob{display:none;margin-top:26px;padding:12px 14px;border-radius:12px;background:#0a0d14;color:#f8fafc;border:1px solid #1e293b;align-items:center;justify-content:space-between;gap:10px}.ko-mob-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#f8fafc;min-width:0}.ko-mob-brand small{display:block;font-size:.58rem;letter-spacing:.12em;color:#5eead4;font-weight:800}.ko-mob-brand strong{font-size:.88rem}.ko-mob-logo{width:30px;height:30px;object-fit:contain;flex-shrink:0}.ko-mob-btn{padding:6px 12px;border-radius:999px;background:rgba(245,158,11,.16);color:#fde68a!important;border:1px solid rgba(245,158,11,.42);font-size:.75rem;font-weight:700;text-decoration:none;white-space:nowrap}@media(max-width:1120px){.ko-mob{display:flex}}@media(prefers-reduced-motion:reduce){.ko-ring,.ko-marquee-track{animation:none!important}}</style></head><body><header><div class="brand-wrap"><button class="icon-btn menu-btn" onclick="toggleMenu()" aria-label="Toggle navigation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button><a class="brand" href="../../">KiranaIMG</a></div><div class="top-right"><button class="search-trigger" onclick="openSearch()" aria-label="Search docs"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span class="search-label">Search...</span><kbd>Ctrl K</kbd></button><select class="ver" aria-label="Documentation version" onchange="location.href=this.value"><option value="../../../latest/" selected>latest</option><option value="../../../v0.1/">v0.1</option></select><a class="icon-btn" href="https://github.com/rvanveshana/kiranaimg" target="_blank" rel="noopener" aria-label="GitHub Repository" title="GitHub"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.11.78-.25.78-.55v-2.02c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.04 11.04 0 0 1 5.8 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></a><button class="icon-btn" onclick="toggleTheme()" aria-label="Toggle color theme" title="Toggle theme"><svg id="ico-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg><svg id="ico-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button></div></header><div id="nav-overlay" onclick="toggleMenu()"></div><div id="search-modal" onclick="if(event.target===this)closeSearch()"><div class="search-box"><div class="search-head"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="qm" type="search" placeholder="Search guides, classes, functions..." oninput="runSearch(this.value)"><button class="icon-btn" onclick="closeSearch()" aria-label="Close search">&times;</button></div><div id="search-hits"><div class="s-empty">Type to search guides, classes, methods, and functions...</div></div></div></div><div class="layout"><aside class="sidebar"><h3>Overview</h3>
+Provides `ImageContext` and `create_image_context()` backed by the zero-dependency
+Zig imaging core (`kiranaimg.dll` / `libkiranaimg.so` / `libkiranaimg.dylib`).
+Capabilities include bounded 256 KB EXIF and camera RAW (`CR3`, `CR2`, `NEF`,
+`ARW`, `DNG`, `RAF`, `ORF`, `RW2`) metadata probing, SIMD area-averaged
+shrink-on-load decoding with automatic EXIF orientation (`1..8`), box-averaged
+`pHash64`/`dHash64` perceptual hashing, 65,535 px ROI Tenengrad focus scoring,
+bilinear CLIP-normalized `NCHW f32` tensor export, 1024-bin RGB+Luma histograms,
+linear-light studio color grading with local midtone clarity and frequency-separation
+skin polish, built-in studio look presets, and 33x33x33 tetrahedral 3D-LUTs."><script type="application/ld+json">{"author":{"@type":"Person","name":"Ravikirana Byadarahalli"},"@context":"https://schema.org","url":"https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg/","publisher":{"url":"https://rvanveshana.com","@type":"Organization","name":"RV Anveshana"},"description":"kiranaimg — Native RAW/EXIF, Shrink-on-Load Decode, Perceptual Hashing & Linear-Light Studio Color Engine.\n\nProvides `ImageContext` and `create_image_context()` backed by the zero-dependency\nZig imaging core (`kiranaimg.dll` / `libkiranaimg.so` / `libkiranaimg.dylib`).\nCapabilities include bounded 256 KB EXIF and camera RAW (`CR3`, `CR2`, `NEF`,\n`ARW`, `DNG`, `RAF`, `ORF`, `RW2`) metadata probing, SIMD area-averaged\nshrink-on-load decoding with automatic EXIF orientation (`1..8`), box-averaged\n`pHash64`/`dHash64` perceptual hashing, 65,535 px ROI Tenengrad focus scoring,\nbilinear CLIP-normalized `NCHW f32` tensor export, 1024-bin RGB+Luma histograms,\nlinear-light studio color grading with local midtone clarity and frequency-separation\nskin polish, built-in studio look presets, and 33x33x33 tetrahedral 3D-LUTs.","@type":"TechArticle","headline":"kiranaimg - KiranaIMG"}</script><style>:root{--bg:#0a0d12;--surface:#10151e;--surface2:#161e2c;--surface3:#1e293b;--border:#243044;--text:#e6edf3;--muted:#94a3b8;--accent:#f59e0b;--accent-dark:#0d9488;--tok-kw:#ff7b72;--tok-str:#a5d6ff;--tok-num:#79c0ff;--tok-com:#8b949e;--tok-fn:#d2a8ff;--tok-ty:#ffa657;--tok-dec:#7ee787;}body.light{--bg:#fcfcfd;--surface:#ffffff;--surface2:#f3f6fa;--surface3:#e6ecf4;--border:#d4dde8;--text:#0f172a;--muted:#475569;--tok-kw:#cf222e;--tok-str:#0a3069;--tok-num:#0550ae;--tok-com:#6e7781;--tok-fn:#6f42c1;--tok-ty:#953800;--tok-dec:#116329;}*{box-sizing:border-box}html,body{margin:0;padding:0;max-width:100%;overflow-x:clip;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.72;scroll-behavior:smooth;-webkit-font-smoothing:antialiased}a{color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1px}a:hover{text-decoration-thickness:2px}img{max-width:100%;height:auto}header{position:sticky;top:0;z-index:50;height:58px;width:100%;display:flex;align-items:center;justify-content:space-between;padding:0 18px;background:var(--surface);border-bottom:1px solid var(--border);gap:10px}.brand-wrap{display:flex;align-items:center;gap:10px;min-width:0}.brand{font-weight:800;letter-spacing:-.01em;color:var(--accent);text-decoration:none;font-size:1.06rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.top-right{display:flex;align-items:center;gap:8px;flex-shrink:0}.icon-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;cursor:pointer;text-decoration:none;flex-shrink:0}.icon-btn:hover{border-color:var(--accent);color:var(--accent)}.menu-btn{display:none}.search-trigger{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 12px;background:var(--surface2);color:var(--muted);border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:.85rem}.search-trigger:hover{border-color:var(--accent);color:var(--text)}.search-trigger kbd{font-size:.7rem;padding:1px 5px;border:1px solid var(--border);border-radius:4px;background:var(--surface)}select.ver{height:34px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:0 8px;font-size:.84rem;cursor:pointer;max-width:98px}.ver-banner{background:#422006;color:#fef3c7;border-bottom:1px solid #92400e;text-align:center;padding:8px 14px;font-size:.86rem}.ver-banner a{color:#fde68a;font-weight:700}.layout{display:flex;align-items:flex-start;width:100%;min-height:calc(100vh - 58px)}aside.sidebar{width:278px;flex-shrink:0;position:sticky;top:58px;height:calc(100vh - 58px);background:var(--surface);border-right:1px solid var(--border);padding:14px 14px 28px;overflow-y:auto}aside.sidebar h3{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:18px 0 6px;padding:6px 10px 2px;border-top:1px solid var(--border)}aside.sidebar h3:first-child{margin-top:2px;border-top:none}aside.sidebar a{display:block;padding:6px 10px;border-radius:6px;border-left:2px solid transparent;color:var(--text);text-decoration:none;font-size:.88rem;line-height:1.4;margin:1px 0}aside.sidebar a:hover{background:var(--surface2);color:var(--accent)}aside.sidebar a.active{background:var(--surface2);color:var(--accent);border-left-color:var(--accent);font-weight:650}main{flex:1;min-width:0;max-width:860px;padding:28px 40px 44px;margin:0 auto}.breadcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.8rem;color:var(--muted);margin-bottom:14px}.breadcrumb a{color:var(--muted);text-decoration:none}.breadcrumb a:hover{color:var(--accent)}.breadcrumb .bc-sep{opacity:.55}main h1{font-size:2.05rem;line-height:1.22;letter-spacing:-.02em;margin:0 0 14px}main h2,main h3,section.api-card,div.method-item{scroll-margin-top:76px}main h2{font-size:1.38rem;margin:2.2rem 0 .85rem;padding-bottom:7px;border-bottom:1px solid var(--border);letter-spacing:-.01em}main h3{font-size:1.1rem;margin:1.55rem 0 .6rem}main h4{font-size:.96rem;margin:1.2rem 0 .45rem}main p{margin:.75rem 0}main ul,main ol{padding-left:1.4rem;margin:.7rem 0}main li{margin:.32rem 0}main blockquote{margin:14px 0;padding:8px 16px;border-left:3px solid var(--border);color:var(--muted);background:var(--surface)}nav.toc{width:236px;flex-shrink:0;padding:18px 16px 14px;border-left:1px solid var(--border);font-size:.82rem;position:sticky;top:58px;height:calc(100vh - 58px);display:flex;flex-direction:column;overflow:hidden}.toc-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:4px}.toc-scroll h3{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 10px}.toc-scroll>a{display:block;padding:4px 0 4px 10px;border-left:2px solid transparent;color:var(--muted);text-decoration:none;transition:color .15s,border-color .15s}.toc-scroll>a.toc-h3{padding-left:20px}.toc-scroll>a:hover{color:var(--text)}.toc-scroll>a.active{color:var(--accent);border-left-color:var(--accent);font-weight:600}.badge-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 14px}.badge-link{display:inline-flex;line-height:1}.badge-link img{height:22px;border-radius:4px}.doc-figure{margin:18px 0;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;text-align:center}.doc-figure img{border-radius:6px;display:block;margin:0 auto}.doc-figure figcaption{margin-top:8px;font-size:.82rem;color:var(--muted)}.mermaid-card{margin:16px 0;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow-x:auto;text-align:center}.api-header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}.api-header h1{margin:0}.api-index{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin:16px 0 22px}.api-index-lbl{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:8px}.api-index-chips{display:flex;flex-wrap:wrap;gap:7px}.api-chip{display:inline-block;padding:3px 9px;border-radius:6px;background:var(--surface2);border:1px solid var(--border);font-family:ui-monospace,Consolas,monospace;font-size:.8rem;color:var(--text);text-decoration:none}.api-chip:hover{border-color:var(--accent);color:var(--accent)}.kind-pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.66rem;font-weight:800;letter-spacing:.07em;vertical-align:middle}.kind-mod{background:rgba(20,184,166,.16);color:#2dd4bf;border:1px solid rgba(20,184,166,.4)}body.light .kind-mod{color:#0f766e}.kind-cls{background:rgba(245,158,11,.16);color:#fbbf24;border:1px solid rgba(245,158,11,.4)}body.light .kind-cls{color:#b45309}.kind-mth{background:rgba(99,102,241,.16);color:#818cf8;border:1px solid rgba(99,102,241,.4)}body.light .kind-mth{color:#4338ca}.kind-fn{background:rgba(16,185,129,.16);color:#34d399;border:1px solid rgba(16,185,129,.4)}body.light .kind-fn{color:#047857}.api-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px 22px;margin:18px 0;overflow-x:auto}.sig{font-family:ui-monospace,Consolas,monospace;font-size:.95rem;padding-bottom:10px;border-bottom:1px solid var(--border);margin-bottom:12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}.sig-sm{font-family:ui-monospace,Consolas,monospace;font-size:.88rem;color:var(--text);margin-bottom:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.sig-call{display:inline;word-break:break-word}.anchor-link{margin-left:auto;color:var(--muted);text-decoration:none;font-size:.85rem;opacity:.45;padding:0 4px}.anchor-link:hover{opacity:1;color:var(--accent)}.method-item{border-left:3px solid var(--accent);background:var(--surface2);border-radius:0 8px 8px 0;padding:13px 16px;margin:14px 0}.sym-name{color:var(--tok-fn);font-weight:700}.arg-name{color:var(--text);font-weight:600}.arg-punct{color:var(--muted)}.arg-def{color:var(--tok-num)}.kw{color:var(--tok-kw);font-weight:700}.ty{color:var(--tok-ty);font-weight:600}.arr{color:var(--muted)}.base-cls{color:var(--tok-ty)}.kdoc-badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.badge-since{display:inline-block;background:rgba(20,184,166,.16);color:#5eead4;border:1px solid rgba(20,184,166,.4);padding:2px 9px;border-radius:999px;font-size:.75rem;font-weight:600}body.light .badge-since{background:#f0fdfa;color:#0f766e;border-color:#99f6e4}.badge-dep{display:inline-block;background:#7f1d1d;color:#fecaca;padding:2px 9px;border-radius:999px;font-size:.75rem;font-weight:600}.kdoc-summary p{margin:.45rem 0 .85rem}.kdoc-sec h4{font-size:.74rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:14px 0 6px}.kdoc-ret{display:flex;align-items:baseline;gap:10px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;margin:10px 0;font-size:.9rem}.ret-lbl{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--accent);flex-shrink:0}.err-ty{color:var(--tok-kw)}.kdoc-see{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:.84rem;color:var(--muted)}.kdoc-see-lbl{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}.callout{border-left:4px solid var(--accent);background:var(--surface2);border-radius:0 8px 8px 0;padding:11px 15px;margin:14px 0}.callout p{margin:.35rem 0}.callout-title{font-weight:800;font-size:.72rem;letter-spacing:.08em;margin-bottom:4px;color:var(--accent)}.callout-warning{border-left-color:#f59e0b}.callout-warning .callout-title{color:#f59e0b}.callout-important{border-left-color:#a855f7}.callout-important .callout-title{color:#a855f7}.callout-tip{border-left-color:#10b981}.callout-tip .callout-title{color:#10b981}.code-wrap{position:relative;margin:14px 0;max-width:100%}.code-lang{position:absolute;top:6px;left:12px;font-size:.68rem;font-weight:700;text-transform:uppercase;color:var(--muted);letter-spacing:.06em}pre{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:28px 14px 14px;overflow-x:auto;font-size:.85rem;line-height:1.58;max-width:100%}.copy-btn{position:absolute;top:6px;right:8px;background:var(--surface);color:var(--muted);border:1px solid var(--border);border-radius:5px;padding:2px 8px;font-size:.72rem;cursor:pointer}.copy-btn:hover{color:var(--text);border-color:var(--accent)}code{display:inline-block;max-width:100%;line-height:1.45;vertical-align:baseline;overflow-wrap:anywhere;background:rgba(20,184,166,.12);color:#5eead4;border:1px solid rgba(20,184,166,.26);padding:1px 6px;border-radius:5px;font-family:ui-monospace,Consolas,monospace;font-size:.85em;font-weight:500}body.light code{background:#eefcf9;color:#0f766e;border-color:#b2f5ea}pre code,body.light pre code{display:inline;max-width:none;line-height:inherit;background:none;color:inherit;border:none;padding:0;font-weight:400}.tok-kw{color:var(--tok-kw);font-weight:600}.tok-str{color:var(--tok-str)}.tok-num{color:var(--tok-num)}.tok-com{color:var(--tok-com);font-style:italic}.tok-fn{color:var(--tok-fn)}.tok-ty{color:var(--tok-ty)}.tok-dec{color:var(--tok-dec)}.table-wrap{overflow-x:auto;margin:14px 0;max-width:100%;border:1px solid var(--border);border-radius:10px}table{width:100%;border-collapse:collapse;font-size:.9rem}thead th{background:var(--surface3);color:var(--text);font-size:.74rem;text-transform:uppercase;letter-spacing:.06em;font-weight:700;padding:10px 12px;text-align:left;border-bottom:2px solid var(--accent)}tbody td{padding:9px 12px;border-top:1px solid var(--border);vertical-align:top}tbody tr:nth-child(even){background:rgba(255,255,255,.02)}body.light tbody tr:nth-child(even){background:#f8fafc}tbody tr:hover{background:rgba(20,184,166,.06)}tbody td:first-child code{color:var(--accent);font-weight:600;background:rgba(20,184,166,.1);border-color:rgba(20,184,166,.3)}.pager{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:36px}.pager-card{display:block;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 15px;text-decoration:none;color:var(--text)}.pager-card small{display:block;color:var(--muted);font-size:.76rem}.pager-card.right{text-align:right}.pager-card:hover{border-color:var(--accent)}#search-modal{position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:flex-start;justify-content:center;padding:70px 14px 20px;z-index:100}#search-modal.open{display:flex}.search-box{width:100%;max-width:580px;background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;box-shadow:0 20px 48px rgba(0,0,0,.45)}.search-head{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border)}.search-head input{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-size:.96rem}#search-hits{max-height:380px;overflow-y:auto;padding:8px}#search-hits a{display:block;padding:8px 10px;border-radius:7px;color:var(--text);text-decoration:none}#search-hits a:hover{background:var(--surface2)}#search-hits .s-kind{margin-left:8px;font-size:.7rem;font-weight:700;text-transform:uppercase;color:var(--accent)}#search-hits small{display:block;color:var(--muted);font-size:.8rem;margin-top:2px}.s-empty{padding:14px;color:var(--muted);font-size:.88rem;text-align:center}#nav-overlay{display:none;position:fixed;inset:58px 0 0 0;background:rgba(0,0,0,.5);z-index:55}#nav-overlay.open{display:block}footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--border);color:var(--muted);font-size:.82rem;line-height:1.6}.footer-custom{margin-top:8px}@media(max-width:1120px){nav.toc{display:none}}@media(max-width:820px){.menu-btn{display:inline-flex}.search-label,.search-trigger kbd{display:none}.search-trigger{width:34px;padding:0;justify-content:center}header{padding:0 10px;gap:6px}.top-right{gap:6px}aside.sidebar{display:none;position:fixed;top:58px;left:0;bottom:0;width:278px;max-width:84vw;z-index:60}aside.sidebar.open{display:block}main{padding:18px 14px;width:100%}main h1{font-size:1.6rem}.pager{grid-template-columns:1fr}}body:not(.light) .ko-logo-light{display:none}body.light .ko-logo-dark{display:none}@keyframes ko-rot{0%{transform:rotate(0deg)}100%{transform:rotate(360deg)}}@keyframes ko-rot-rev{0%{transform:rotate(360deg)}100%{transform:rotate(0deg)}}@keyframes ko-marquee{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(-33.333%,0,0)}}.ko-gallery{position:relative;margin:42px 0 18px;border-radius:18px;background:#080a0f;color:#f1f5f9;border:1px solid #1e293b;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.28)}.ko-horizon{position:absolute;top:0;left:12%;right:12%;height:1px;background:linear-gradient(90deg,transparent,#f59e0b 35%,#14b8a6 65%,transparent);opacity:.9}.ko-nebula{position:absolute;inset:0;background:radial-gradient(60% 55% at 50% 0%,rgba(245,158,11,.13),transparent 68%),radial-gradient(50% 50% at 50% 100%,rgba(20,184,166,.12),transparent 70%);pointer-events:none}.ko-wrap{position:relative;z-index:1;padding:34px 28px 26px;text-align:center}.ko-hdr{margin-bottom:26px}.ko-eyebrow{display:inline-block;font-size:.66rem;font-weight:800;letter-spacing:.2em;color:#5eead4;margin-bottom:6px}.ko-hdr h2{margin:0!important;padding:0!important;border:none!important;font-size:1.38rem;font-weight:700;color:#f8fafc;letter-spacing:-.01em}.ko-orbit-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;max-width:680px;margin:0 auto}.ko-hero-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:210px;padding:24px 18px;border-radius:16px;background:radial-gradient(220px circle at var(--mx,50%) var(--my,50%),rgba(245,158,11,.16),transparent 70%),rgba(17,22,33,.82);border:1px solid rgba(148,163,184,.18);text-decoration:none;color:#f8fafc;overflow:hidden;transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;transform-style:preserve-3d}.ko-hero-tile:hover{border-color:rgba(245,158,11,.55);box-shadow:0 16px 38px rgba(0,0,0,.45),0 0 28px rgba(245,158,11,.14)}.ko-rings{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}.ko-ring{position:absolute;border-radius:50%;border:1px solid rgba(148,163,184,.13)}.ko-ring.r1{width:118px;height:118px;animation:ko-rot 18s linear infinite}.ko-ring.r2{width:168px;height:168px;border-style:dashed;border-color:rgba(94,234,212,.14);animation:ko-rot-rev 28s linear infinite}.ko-ring i{position:absolute;top:-3px;left:50%;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#f59e0b;box-shadow:0 0 10px #f59e0b}.ko-ring.r2 i{background:#14b8a6;box-shadow:0 0 10px #14b8a6;width:5px;height:5px;top:-2.5px}.ko-core{position:relative;z-index:2;width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:12px;background:radial-gradient(circle at 30% 30%,rgba(30,41,59,.95),rgba(9,11,16,.98));border:1px solid rgba(255,255,255,.14);box-shadow:0 0 30px rgba(20,184,166,.22);margin-bottom:14px;transition:transform .22s ease,box-shadow .22s ease}.ko-hero-tile:hover .ko-core{transform:scale(1.07);box-shadow:0 0 38px rgba(245,158,11,.35)}.ko-emblem{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}.ko-brand{position:relative;z-index:2;font-size:1.12rem;font-weight:700;letter-spacing:-.01em;color:#f8fafc}.ko-tier-tag{position:relative;z-index:2;margin-top:5px;font-size:.6rem;font-weight:800;letter-spacing:.16em;color:#fbbf24}.ko-open-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:210px;padding:24px 18px;border-radius:16px;background:radial-gradient(220px circle at var(--mx,50%) var(--my,50%),rgba(20,184,166,.13),transparent 70%),rgba(15,20,30,.45);border:1px dashed rgba(148,163,184,.28);text-decoration:none;color:#cbd5e1;transition:border-color .2s,color .2s,background .2s}.ko-open-tile:hover{border-color:#5eead4;color:#f8fafc;background:rgba(20,184,166,.07)}.ko-plus{width:46px;height:46px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:300;color:#5eead4;border:1px solid rgba(94,234,212,.35);margin-bottom:12px;transition:transform .2s,box-shadow .2s}.ko-open-tile:hover .ko-plus{transform:rotate(90deg) scale(1.06);box-shadow:0 0 20px rgba(20,184,166,.35)}.ko-open-tile strong{font-size:1rem;font-weight:700;color:#f8fafc}.ko-open-sub{margin-top:4px;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:#94a3b8}.ko-gold-wrap,.ko-backers-wrap{margin-top:22px}.ko-sub-lbl{font-size:.63rem;font-weight:800;letter-spacing:.16em;color:#64748b;margin-bottom:10px}.ko-gold-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;max-width:680px;margin:0 auto}.ko-gold-tile{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 14px;border-radius:11px;background:rgba(17,22,33,.75);border:1px solid rgba(148,163,184,.14);color:#e2e8f0;text-decoration:none;font-size:.88rem;font-weight:600;transition:border-color .16s,transform .16s}.ko-gold-tile:hover{border-color:#5eead4;transform:translateY(-1px)}.ko-gold-logo{max-height:24px;max-width:90px;object-fit:contain}.ko-mono{font-weight:800;font-size:1.1rem;color:#5eead4}.ko-mono-sm{font-weight:800;font-size:.8rem;color:#5eead4}.ko-marquee{overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}.ko-marquee-track{display:flex;width:max-content;gap:12px;animation:ko-marquee 24s linear infinite}.ko-marquee:hover .ko-marquee-track{animation-play-state:paused}.ko-backer{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;background:rgba(17,22,33,.85);border:1px solid rgba(148,163,184,.16);color:#e2e8f0;text-decoration:none;font-size:.8rem;font-weight:600;white-space:nowrap}.ko-backer:hover{border-color:#fbbf24}.ko-av,.ko-av-t{width:20px;height:20px;border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;font-size:.64rem;font-weight:800;background:rgba(245,158,11,.18);color:#fbbf24}.ko-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin-top:24px;padding-top:18px;border-top:1px solid rgba(148,163,184,.14)}.ko-act{display:inline-flex;align-items:center;gap:6px;padding:7px 15px;border-radius:999px;font-size:.8rem;font-weight:600;text-decoration:none;transition:transform .15s,border-color .15s,background .15s}.ko-act:hover{transform:translateY(-1px)}.ko-act-warm{background:rgba(245,158,11,.14);color:#fde68a!important;border:1px solid rgba(245,158,11,.42)}.ko-act-warm:hover{background:rgba(245,158,11,.24)}.ko-act-ghost{background:rgba(255,255,255,.04);color:#cbd5e1!important;border:1px solid rgba(148,163,184,.22)}.ko-act-ghost:hover{border-color:#5eead4;color:#f8fafc!important}.ko-rail{flex-shrink:0;margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}.ko-rail-lbl{font-size:.64rem;font-weight:800;letter-spacing:.14em;color:var(--muted);margin-bottom:8px}.ko-rail-tile{display:none;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:14px 10px;border-radius:12px;background:#0a0d14;border:1px solid #1e293b;text-decoration:none;color:#f8fafc;transition:border-color .18s,transform .18s,box-shadow .18s}.ko-rail-tile.active{display:flex}.ko-rail-tile:hover{border-color:rgba(245,158,11,.55);transform:translateY(-1px);box-shadow:0 8px 22px rgba(0,0,0,.28)}.ko-rail-orb{width:44px;height:44px;border-radius:50%;padding:7px;background:rgba(30,41,59,.75);border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center}.ko-rail-logo{max-width:100%;max-height:100%;object-fit:contain}.ko-rail-tile strong{font-size:.86rem;font-weight:700;color:#f8fafc}.ko-rail-tier{font-size:.58rem;font-weight:800;letter-spacing:.13em;color:#fbbf24}.ko-rail-dots{display:flex;justify-content:center;gap:5px;margin-top:7px}.ko-rail-dot{width:14px;height:3px;border-radius:3px;border:none;background:var(--border);cursor:pointer;padding:0}.ko-rail-dot.active{background:var(--accent);width:22px}.ko-rail-join{display:block;margin-top:8px;text-align:center;font-size:.73rem;font-weight:600;color:var(--muted)!important;text-decoration:none;padding:5px 8px;border-radius:8px;border:1px solid var(--border);transition:color .15s,border-color .15s}.ko-rail-join:hover{color:var(--accent)!important;border-color:var(--accent)}.ko-mob{display:none;margin-top:26px;padding:12px 14px;border-radius:12px;background:#0a0d14;color:#f8fafc;border:1px solid #1e293b;align-items:center;justify-content:space-between;gap:10px}.ko-mob-brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#f8fafc;min-width:0}.ko-mob-brand small{display:block;font-size:.58rem;letter-spacing:.12em;color:#5eead4;font-weight:800}.ko-mob-brand strong{font-size:.88rem}.ko-mob-logo{width:30px;height:30px;object-fit:contain;flex-shrink:0}.ko-mob-btn{padding:6px 12px;border-radius:999px;background:rgba(245,158,11,.16);color:#fde68a!important;border:1px solid rgba(245,158,11,.42);font-size:.75rem;font-weight:700;text-decoration:none;white-space:nowrap}@media(max-width:1120px){.ko-mob{display:flex}}@media(prefers-reduced-motion:reduce){.ko-ring,.ko-marquee-track{animation:none!important}}</style></head><body><header><div class="brand-wrap"><button class="icon-btn menu-btn" onclick="toggleMenu()" aria-label="Toggle navigation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button><a class="brand" href="../../">KiranaIMG</a></div><div class="top-right"><button class="search-trigger" onclick="openSearch()" aria-label="Search docs"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span class="search-label">Search...</span><kbd>Ctrl K</kbd></button><select class="ver" aria-label="Documentation version" onchange="location.href=this.value"><option value="../../../latest/" selected>latest</option><option value="../../../v0.1/">v0.1</option></select><a class="icon-btn" href="https://github.com/rvanveshana/kiranaimg" target="_blank" rel="noopener" aria-label="GitHub Repository" title="GitHub"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.11.78-.25.78-.55v-2.02c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.04 11.04 0 0 1 5.8 0c2.21-1.49 3.18-1.18 3.18-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg></a><button class="icon-btn" onclick="toggleTheme()" aria-label="Toggle color theme" title="Toggle theme"><svg id="ico-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg><svg id="ico-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button></div></header><div id="nav-overlay" onclick="toggleMenu()"></div><div id="search-modal" onclick="if(event.target===this)closeSearch()"><div class="search-box"><div class="search-head"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input id="qm" type="search" placeholder="Search guides, classes, functions..." oninput="runSearch(this.value)"><button class="icon-btn" onclick="closeSearch()" aria-label="Close search">&times;</button></div><div id="search-hits"><div class="s-empty">Type to search guides, classes, methods, and functions...</div></div></div></div><div class="layout"><aside class="sidebar"><h3>Overview</h3>
 <a href="../../">Home</a>
-<h3>Documentation Guides</h3>
-<a href="../../guides/raw-and-exif-engine/">RAW And EXIF Engine</a>
-<a href="../../guides/architecture/">Architecture</a>
-<a href="../../guides/analysis-hashing-and-ai-tensors/">Analysis Hashing And Ai Tensors</a>
-<a href="../../guides/studio-color-gallery/">Studio Color Gallery</a>
-<a href="../../guides/batch-pipelines-and-performance/">Batch Pipelines And Performance</a>
-<a href="../../guides/use-cases-and-advantages/">Use Cases And Advantages</a>
+<h3>Tutorials</h3>
+<a href="../../guides/tutorials-01-load-inspect-and-thumbnail/">Tutorial 1: Load, Inspect, and Generate Thumbnails</a>
+<a href="../../guides/tutorials-02-studio-color-grading/">Tutorial 2: Studio Color Grading</a>
+<h3>How-to Guides</h3>
+<a href="../../guides/how-to-apply-cube-3d-luts/">How to Apply .cube 3D-LUTs</a>
+<a href="../../guides/how-to-build-high-throughput-batch-pipelines/">How to Build High-Throughput Batch Pipelines</a>
+<a href="../../guides/how-to-compute-phash-sharpness-and-tensors/">How to Compute Perceptual Hashes, Sharpness, and AI Tensors</a>
+<a href="../../guides/how-to-extract-raw-previews-and-exif/">How to Extract RAW Previews and EXIF Metadata</a>
+<h3>Topic Guides</h3>
+<a href="../../guides/topics-architecture-and-native-core/">Architecture and Native Core</a>
+<a href="../../guides/topics-linear-color-science-and-luts/">Linear Color Science and 3D-LUTs</a>
+<a href="../../guides/topics-raw-container-formats/">RAW Container Formats</a>
+<h3>Reference</h3>
+<a href="../../guides/reference-color-grading-parameters/">Color Grading Parameters Reference</a>
+<a href="../../guides/reference-exif-and-analysis-fields/">EXIF and Analysis Fields Reference</a>
+<a href="../../guides/reference-image-context-api/">ImageContext API Reference</a>
 <h3>API Reference</h3>
-<a class="active" href="../../api/kiranaimg/">kiranaimg</a>
-<a href="../../api/kiranaimg-loader/">kiranaimg.loader</a></aside><main><div class="api-header"><span class="kind-pill kind-mod">MODULE</span><h1><code>kiranaimg</code></h1></div>
-<div class="kdoc-summary"><p>kiranaimg — Universal RAW/EXIF, Shrink-on-Load Decode, Perceptual Hashing &amp; Linear-Light Studio Color Engine.</p>
-<p>Provides <code>ImageContext</code> for sub-millisecond JPEG/PNG/BMP and camera RAW (<code>CR3</code>, <code>CR2</code>, <code>NEF</code>, <code>ARW</code>,</p>
-<p><code>DNG</code>, <code>RAF</code>, <code>ORF</code>, <code>RW2</code>) metadata inspection, SIMD area-averaged shrink-on-load decoding,</p>
-<p>perceptual hashing, ROI Tenengrad focus sharpness, bilinear ONNX tensor preparation, and</p>
-<p>linear-light studio color grading with 33^3 tetrahedral 3D-LUTs and frequency-separation skin polish.</p></div>
+<a href="../../api/kiranaimg-loader/">kiranaimg.loader</a>
+<a class="active" href="../../api/kiranaimg/">kiranaimg</a></aside><main><nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../">Home</a><span class="bc-sep">/</span><span>API Reference</span><span class="bc-sep">/</span><strong>kiranaimg</strong></nav><div class="api-header"><span class="kind-pill kind-mod">MODULE</span><h1><code>kiranaimg</code></h1></div>
+<div class="kdoc-summary"><p>kiranaimg — Native RAW/EXIF, Shrink-on-Load Decode, Perceptual Hashing &amp; Linear-Light Studio Color Engine.</p>
+<p>Provides <code>ImageContext</code> and <code>create_image_context()</code> backed by the zero-dependency</p>
+<p>Zig imaging core (<code>kiranaimg.dll</code> / <code>libkiranaimg.so</code> / <code>libkiranaimg.dylib</code>).</p>
+<p>Capabilities include bounded 256 KB EXIF and camera RAW (<code>CR3</code>, <code>CR2</code>, <code>NEF</code>,</p>
+<p><code>ARW</code>, <code>DNG</code>, <code>RAF</code>, <code>ORF</code>, <code>RW2</code>) metadata probing, SIMD area-averaged</p>
+<p>shrink-on-load decoding with automatic EXIF orientation (<code>1..8</code>), box-averaged</p>
+<p><code>pHash64</code>/<code>dHash64</code> perceptual hashing, 65,535 px ROI Tenengrad focus scoring,</p>
+<p>bilinear CLIP-normalized <code>NCHW f32</code> tensor export, 1024-bin RGB+Luma histograms,</p>
+<p>linear-light studio color grading with local midtone clarity and frequency-separation</p>
+<p>skin polish, built-in studio look presets, and 33x33x33 tetrahedral 3D-LUTs.</p></div>
+<div class="api-index"><div class="api-index-lbl">Module Symbols</div><div class="api-index-chips"><a class="api-chip" href="#class-ImageContext">class ImageContext</a><a class="api-chip" href="#fn-create_image_context">create_image_context()</a></div></div>
 <h2 id="classes">Classes</h2>
 <section class="api-card" id="class-ImageContext">
-<div class="sig"><span class="kind-pill kind-cls">CLASS</span> <span class="kw">class</span> <strong class="sym-name">ImageContext</strong></div>
-<div class="kdoc-summary"><p>Stateful native imaging session holding the active decoded RGBA8 surface and scratch buffers.</p>
-<p>Reuse a single <code>ImageContext</code> per worker loop and call <code>close()</code> in a <code>finally</code> block</p>
-<p>to keep memory flat and deterministic across large photo batches.</p></div>
+<div class="sig"><span class="kind-pill kind-cls">CLASS</span> <span class="kw">class</span> <strong class="sym-name">ImageContext</strong><a class="anchor-link" href="#class-ImageContext" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Stateful native imaging session holding one active RGBA8 surface and reusable scratch buffers.</p>
+<p>Each <code>ImageContext</code> owns its decoded pixel buffer, an internal UTF-8 JSON scratch</p>
+<p>buffer for <code>probe_exif()</code> / <code>analyze_scene()</code> / hash hex output, a 256-byte error</p>
+<p>buffer readable through <code>last_error()</code>, stored ROI coordinates, and a per-context</p>
+<p><code>std.Io.Threaded</code> file I/O backend.</p>
+<p>Reuse a single <code>ImageContext</code> across loops inside one worker and always release it</p>
+<p>with <code>close()</code> inside a <code>finally</code> block. Calling any method after <code>close()</code> raises</p>
+<p>a runtime error instead of touching freed native memory.</p>
+<p>independent <code>ImageContext</code> per worker task when parallelizing with <code>kirana.tasks</code>.</p></div>
+<div class="callout callout-warning"><div class="callout-title">WARNING</div><p>An <code>ImageContext</code> is not thread-safe for concurrent mutation. Allocate one</p></div>
+<div class="kdoc-sec"><h4>Example &mdash; Standard single-photo lifecycle with deterministic cleanup</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kiranaimg import ImageContext
+
+ctx = ImageContext()
+try:
+    ctx.decode(&quot;hampi_original.jpg&quot;, 960)
+    ctx.apply_look(&quot;warm_film&quot;, 85)
+    ctx.save_jpg(&quot;hampi_warm.jpg&quot;, 92)
+finally:
+    ctx.close()</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Reusing one context across a batch loop</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kiranaimg import create_image_context
+
+ctx = create_image_context()
+try:
+    for name in [&quot;shot_01.CR3&quot;, &quot;shot_02.NEF&quot;, &quot;shot_03.ARW&quot;]:
+        meta = ctx.probe_exif(name)
+        ctx.decode(name, 360)
+        ctx.save_jpg(name + &quot;.thumb.jpg&quot;, 88)
+finally:
+    ctx.close()</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>create_image_context</code></div>
 <div class="methods">
 <div class="method-item" id="ImageContext.__init__">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">__init__</strong><span class="arg-punct">(</span><span class="arg-name">lib_path</span><span class="arg-punct">: </span><span class="ty">str</span><span class="arg-punct"> = </span><span class="tok-str">&quot;&quot;</span><span class="arg-punct">)</span></span></div>
-<div class="kdoc-summary"><p>Allocates a new native <code>ImageContext</code> handle.</p></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">__init__</strong><span class="arg-punct">(</span><span class="arg-name">lib_path</span><span class="arg-punct">: </span><span class="ty">str</span><span class="arg-punct"> = </span><span class="tok-str">&quot;&quot;</span><span class="arg-punct">)</span></span><a class="anchor-link" href="#ImageContext.__init__" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Allocates a new native <code>ImageContext</code> handle backed by the KiranaIMG shared library.</p>
+<p>Loads the shared library through <code>kiranaimg.loader.load_native(lib_path)</code> and</p>
+<p>invokes <code>kimg_ctx_create()</code>. The initial working surface is empty (<code>width() == 0</code>,</p>
+<p><code>height() == 0</code>) until <code>decode()</code> or <code>set_rgba()</code> succeeds.</p>
+<p><code>libkiranaimg.so</code>, or <code>libkiranaimg.dylib</code>. When <code>&quot;&quot;</code>, uses <code>KIRANAIMG_LIB</code></p>
+<p>and <code>kirana.ffi.open(&quot;kiranaimg&quot;)</code> auto-discovery.</p>
+<p><code>kimg_ctx_create()</code> returns a null pointer (for example, out of memory).</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>lib_path</code></td><td>Optional explicit path to <code>kiranaimg.dll</code> / <code>libkiranaimg.so</code> / <code>libkiranaimg.dylib</code> (auto-discovered when empty).</td></tr>
+<tr><td><code>lib_path</code></td><td>Optional explicit filesystem path to <code>kiranaimg.dll</code>,</td></tr>
 </tbody></table></div></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
-<li><code class="err-ty">RuntimeError</code> &mdash; If the native imaging context cannot be allocated.</li>
+<li><code class="err-ty">RuntimeError</code> &mdash; If the native shared library cannot be loaded or</li>
 </ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Default auto-discovery construction</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kiranaimg import ImageContext
+
+ctx = ImageContext()
+print(&quot;Engine version:&quot;, ctx.version())
+ctx.close()</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Pinning an explicit shared library binary</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kiranaimg import ImageContext
+
+ctx = ImageContext(&quot;dist/lib/kiranaimg.dll&quot;)
+ctx.close()</code></pre></div></div>
 </div>
 <div class="method-item" id="ImageContext.version">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">version</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">str</span></div>
-<div class="kdoc-summary"><p>Returns the semantic version string of the loaded native KiranaIMG engine.</p></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Version string such as <code>&quot;0.1.0&quot;</code>.</span></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">version</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">str</span><a class="anchor-link" href="#ImageContext.version" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Returns the semantic version string compiled into the loaded native library.</p>
+<p>Calls <code>kimg_version()</code>, which reads a static constant from the native module</p>
+<p>without mutating context state.</p>
+<p>method remains callable even if no image has been decoded yet.</p></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Semantic version string such as <code>&quot;0.1.0&quot;</code>.</span></div>
+<div class="callout callout-note"><div class="callout-title">NOTE</div><p>Because <code>kimg_version()</code> does not dereference the context handle, this</p></div>
+<div class="kdoc-sec"><h4>Example &mdash; Checking native library version at startup</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kiranaimg import create_image_context
+
+ctx = create_image_context()
+try:
+    print(&quot;KiranaIMG native core:&quot;, ctx.version())
+finally:
+    ctx.close()</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Verifying minimum engine version in a pipeline script</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx = create_image_context()
+try:
+    if ctx.version() != &quot;0.1.0&quot;:
+        print(&quot;Unexpected native library build:&quot;, ctx.version())
+finally:
+    ctx.close()</code></pre></div></div>
 </div>
 <div class="method-item" id="ImageContext.last_error">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">last_error</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">str</span></div>
-<div class="kdoc-summary"><p>Returns the most recent diagnostic error message recorded on this context.</p></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Human-readable error string, or <code>&quot;&quot;</code> if no error occurred.</span></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">last_error</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">str</span><a class="anchor-link" href="#ImageContext.last_error" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Returns the most recent diagnostic error message recorded on this context.</p>
+<p>Native operations clear the 256-byte error buffer at the start of each call</p>
+<p>and populate a concise ASCII diagnostic when an operation fails (for example,</p>
+<p><code>&quot;failed to read file&quot;</code>, <code>&quot;decode failed&quot;</code>, <code>&quot;invalid recipe JSON&quot;</code>, or</p>
+<p><code>&quot;failed to save JPEG&quot;</code>).</p>
+<p>last operation succeeded.</p></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Diagnostic error string from the last native call, or <code>&quot;&quot;</code> if the</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Inspecting failure reasons after an empty probe_exif() result</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">meta = ctx.probe_exif(&quot;missing_frame.CR3&quot;)
+if not meta.contains(&quot;format&quot;):
+    print(&quot;Probe error:&quot;, ctx.last_error())</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Logging save failures without aborting a batch loop</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">if ctx.save_jpg(&quot;readonly_dir/out.jpg&quot;, 94) != 0:
+    print(&quot;Export skipped:&quot;, ctx.last_error())</code></pre></div></div>
 </div>
 <div class="method-item" id="ImageContext.probe_exif">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">probe_exif</strong><span class="arg-punct">(</span><span class="arg-name">path</span><span class="arg-punct">: </span><span class="ty">str</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">dict</span></div>
-<div class="kdoc-summary"><p>Inspects EXIF and RAW camera metadata using bounded header reads without decoding full pixels.</p>
-<p>Supports JPEG, PNG, CR3, CR2, NEF, ARW, DNG, RAF, ORF, and RW2 files, including UTF-8 paths on Windows.</p></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">probe_exif</strong><span class="arg-punct">(</span><span class="arg-name">path</span><span class="arg-punct">: </span><span class="ty">str</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">dict</span><a class="anchor-link" href="#ImageContext.probe_exif" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Inspects EXIF and RAW container metadata without decoding image pixels.</p>
+<p>Reads at most the first 256 KB of <code>path</code> using UTF-8-aware OS file I/O</p>
+<p>(<code>CreateFileW</code> on Windows, <code>openat</code> on POSIX). JPEG and PNG files resolve from</p>
+<p>that header read alone; Fujifilm <code>.RAF</code> files perform one 64 KB positional read</p>
+<p>at the embedded JPEG offset; TIFF/CR3 RAW files fall back to a full-file scan</p>
+<p>(capped at 512 MB) only when EXIF or embedded preview metadata sits beyond 256 KB.</p>
+<p>Before probing, the context&#39;s internal JSON scratch buffer is cleared so a failed</p>
+<p>read on a missing or corrupt path never returns stale EXIF from an earlier file.</p>
+<p>Legacy Latin-1 EXIF strings are transcoded to valid UTF-8.</p>
+<p><code>CR2</code>, <code>NEF</code>, <code>ARW</code>, <code>DNG</code>, <code>RAF</code>, <code>ORF</code>, <code>RW2</code>). UTF-8 paths are supported</p>
+<p>on Windows, Linux, and macOS.</p>
+<p><code>datetime</code>, <code>subsec</code>, <code>orientation</code> (<code>1..8</code>), <code>iso</code>, <code>fnumber</code>, <code>exposure_s</code>,</p>
+<p><code>focal_mm</code>, <code>width</code>, <code>height</code>, <code>preview_offset</code>, and <code>preview_len</code>. Returns</p>
+<p><code>{}</code> if the file cannot be opened, is empty, exceeds 512 MB, or cannot be read.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>path</code></td><td>Path to the source image or camera RAW file.</td></tr>
+<tr><td><code>path</code></td><td>Filesystem path to a JPEG, PNG, BMP, or camera RAW file (<code>CR3</code>,</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Dictionary containing <code>format</code>, <code>make</code>, <code>model</code>, <code>datetime</code>, <code>subsec</code>, <code>orientation</code>, <code>iso</code>, <code>fnumber</code>, <code>exposure_s</code>, <code>focal_mm</code>, <code>width</code>, <code>height</code>, <code>preview_offset</code>, and <code>preview_len</code>; returns <code>{}</code> if the file cannot be read.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Dictionary with 14 keys on success: <code>format</code>, <code>make</code>, <code>model</code>,</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
-<div class="kdoc-sec"><h4>Example</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">meta = ctx.probe_exif(&quot;hampi_trip.CR3&quot;)
+<div class="callout callout-note"><div class="callout-title">NOTE</div><p>Does not alter the active decoded RGBA8 surface in this context.</p></div>
+<div class="kdoc-sec"><h4>Example &mdash; Reading camera body, exposure settings, and sub-second timestamp</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">meta = ctx.probe_exif(&quot;shoot/hampi_0042.CR3&quot;)
 if meta.contains(&quot;format&quot;):
-    print(meta[&quot;model&quot;], &quot;ISO:&quot;, meta[&quot;iso&quot;], &quot;f/&quot;, meta[&quot;fnumber&quot;], &quot;Focal:&quot;, meta[&quot;focal_mm&quot;])</code></pre></div></div>
+    print(meta[&quot;make&quot;], meta[&quot;model&quot;], &quot;ISO&quot;, meta[&quot;iso&quot;])
+    print(&quot;f/&quot;, meta[&quot;fnumber&quot;], meta[&quot;exposure_s&quot;], &quot;s&quot;, meta[&quot;focal_mm&quot;], &quot;mm&quot;)
+    print(&quot;Timestamp:&quot;, meta[&quot;datetime&quot;], &quot;.&quot; + meta[&quot;subsec&quot;])</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Checking embedded preview bounds on a camera RAW file</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">meta = ctx.probe_exif(&quot;portrait.RAF&quot;)
+if meta.contains(&quot;format&quot;) and meta[&quot;preview_len&quot;] &gt; 0:
+    print(&quot;Embedded JPEG:&quot;, meta[&quot;preview_len&quot;], &quot;bytes @&quot;, meta[&quot;preview_offset&quot;])</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Handling unreadable or missing paths safely</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">meta = ctx.probe_exif(&quot;does_not_exist.NEF&quot;)
+if not meta.contains(&quot;format&quot;):
+    print(&quot;Skipped unreadable file:&quot;, ctx.last_error())</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>decode</code></div>
 </div>
 <div class="method-item" id="ImageContext.decode">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">decode</strong><span class="arg-punct">(</span><span class="arg-name">path</span><span class="arg-punct">: </span><span class="ty">str</span><span class="arg-punct">, </span><span class="arg-name">max_dim</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">0</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span></div>
-<div class="kdoc-summary"><p>Decodes a JPEG, PNG, BMP, or camera RAW embedded preview into the context's RGBA8 surface with automatic EXIF orientation (<code>1..8</code>).</p>
-<p>Pass <code>max_dim</code> (e.g., <code>360</code>, <code>480</code>, or <code>960</code>) to shrink on load and avoid full-resolution memory spikes.</p></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">decode</strong><span class="arg-punct">(</span><span class="arg-name">path</span><span class="arg-punct">: </span><span class="ty">str</span><span class="arg-punct">, </span><span class="arg-name">max_dim</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">0</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span><a class="anchor-link" href="#ImageContext.decode" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Decodes a raster image or camera RAW embedded preview into the context&#39;s RGBA8 surface.</p>
+<p>For JPEG, PNG, and BMP inputs, decodes the image directly via <code>stb_image</code> into</p>
+<p>4-channel packed <code>RGBA8</code>. For camera RAW containers (<code>CR3</code>, <code>CR2</code>, <code>NEF</code>, <code>ARW</code>,</p>
+<p><code>DNG</code>, <code>RAF</code>, <code>ORF</code>, <code>RW2</code>), locates and decodes the largest embedded JPEG preview</p>
+<p>(it does not demosaic raw Bayer sensor planes).</p>
+<p>When <code>max_dim &gt; 0</code> and either source dimension exceeds <code>max_dim</code>, performs SIMD</p>
+<p><code>@Vector(4, u32)</code> area-averaged shrink-on-load downsampling before applying EXIF</p>
+<p>orientation (<code>1..8</code>), keeping peak memory low and normalizing portrait rotations</p>
+<p>automatically. Replaces any previously loaded surface on success.</p>
+<p>Windows, Linux, and macOS; file size limited to 512 MB).</p>
+<p>preview/image resolution; positive values are clamped to <code>65536</code>).</p>
+<p>exceeds 512 MB, has dimensions outside <code>1..65536</code>, or cannot be decoded.</p>
+<p><code>960</code>/<code>1280</code> (loupe preview) unless exporting a full-resolution master (<code>0</code>).</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>path</code></td><td>Path to the image file (UTF-8 supported across Windows, Linux, and macOS).</td></tr>
-<tr><td><code>max_dim</code></td><td>Maximum output width or height in pixels (<code>0</code> decodes full native resolution, max <code>65536</code>).</td></tr>
+<tr><td><code>path</code></td><td>Path to the source image or camera RAW file (UTF-8 supported across</td></tr>
+<tr><td><code>max_dim</code></td><td>Maximum output width or height in pixels (<code>0</code> decodes full native</td></tr>
 </tbody></table></div></div>
 <div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Decoded RGBA8 byte length (<code>width() * height() * 4</code>) on success.</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
-<li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> is closed or the file cannot be read or decoded.</li>
+<li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> is closed, the file cannot be read,</li>
 </ul></div>
-<div class="kdoc-sec"><h4>Example</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">nbytes = ctx.decode(&quot;hampi_original.jpg&quot;, 960)
-print(ctx.width(), &quot;x&quot;, ctx.height(), &quot;bytes:&quot;, nbytes)</code></pre></div></div>
+<div class="callout callout-note"><div class="callout-title">NOTE</div><p>Always pass <code>max_dim</code> such as <code>360</code> (grid thumbnails), <code>480</code> (culling), or</p></div>
+<div class="kdoc-sec"><h4>Example &mdash; Shrink-on-load loupe decode for fast inspection</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">nbytes = ctx.decode(&quot;hampi_original.jpg&quot;, 960)
+print(ctx.width(), &quot;x&quot;, ctx.height(), &quot;RGBA bytes:&quot;, nbytes)</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Full-resolution decode for final studio export</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;portrait.CR3&quot;, 0)
+ctx.apply_look(&quot;editorial_clean&quot;, 80)
+ctx.save_jpg(&quot;portrait_master.jpg&quot;, 94)</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Recovering from a corrupt or truncated file inside a batch loop</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">try:
+    ctx.decode(&quot;corrupt_card.ARW&quot;, 480)
+except err:
+    print(&quot;Decode failed:&quot;, ctx.last_error(), &quot;|&quot;, err)</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>probe_exif</code></div>
 </div>
 <div class="method-item" id="ImageContext.set_rgba">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">set_rgba</strong><span class="arg-punct">(</span><span class="arg-name">width</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct">, </span><span class="arg-name">height</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct">, </span><span class="arg-name">rgba_buf</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span></div>
-<div class="kdoc-summary"><p>Loads raw packed 8-bit <code>RGBA</code> pixels directly from a <code>kirana.buffers</code> byte buffer into this context.</p></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">set_rgba</strong><span class="arg-punct">(</span><span class="arg-name">width</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct">, </span><span class="arg-name">height</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct">, </span><span class="arg-name">rgba_buf</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span><a class="anchor-link" href="#ImageContext.set_rgba" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Loads raw packed 8-bit <code>RGBA</code> pixels from a <code>kirana.buffers</code> byte buffer into this context.</p>
+<p>First allocates or resizes the context&#39;s internal surface via <code>kimg_set_dims()</code></p>
+<p>and then copies <code>rgba_buf</code> into it via <code>kimg_load_rgba()</code>. Useful for feeding</p>
+<p>synthetic test images, GPU readbacks, or cached <code>KiranaDB</code> <code>BlobCache</code> frames</p>
+<p>into the grading, hashing, or export pipeline without touching disk.</p>
+<p><code>width * height * 4</code> in row-major <code>[R, G, B, A]</code> order.</p>
+<p>pointer is null, or <code>-2</code> if <code>rgba_buf</code> length does not match <code>width * height * 4</code>.</p>
+<p>outside <code>1..65536</code>, or native surface allocation fails.</p>
+<p>dimensions are updated and <code>-2</code> is returned; check the return value before use.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>width</code></td><td>Image width in pixels (<code>1..65536</code>).</td></tr>
-<tr><td><code>height</code></td><td>Image height in pixels (<code>1..65536</code>).</td></tr>
-<tr><td><code>rgba_buf</code></td><td>Contiguous <code>u8</code> buffer of exact byte length <code>width * height * 4</code>.</td></tr>
+<tr><td><code>width</code></td><td>Surface width in pixels (valid range <code>1..65536</code>).</td></tr>
+<tr><td><code>height</code></td><td>Surface height in pixels (valid range <code>1..65536</code>).</td></tr>
+<tr><td><code>rgba_buf</code></td><td>Contiguous <code>u8</code> buffer whose byte length must equal</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Loaded byte length (<code>width * height * 4</code>) on success, or a negative error code on mismatch.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Loaded byte length (<code>width * height * 4</code>) on success, <code>-1</code> if the buffer</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
-<li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> is closed or dimensions are invalid.</li>
+<li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> is closed, <code>width</code>/<code>height</code> are</li>
 </ul></div>
+<div class="callout callout-warning"><div class="callout-title">WARNING</div><p>If <code>set_dims</code> succeeds and <code>rgba_buf</code> has a mismatched length, the surface</p></div>
+<div class="kdoc-sec"><h4>Example &mdash; Loading a procedurally generated RGBA8 buffer</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kirana.buffers import bytes_alloc, set as buf_set
+
+rgba = bytes_alloc(4 * 4 * 4)
+buf_set(rgba, 0, 255)
+buf_set(rgba, 3, 255)
+nbytes = ctx.set_rgba(4, 4, rgba)
+print(&quot;Loaded:&quot;, nbytes, &quot;dims:&quot;, ctx.width(), &quot;x&quot;, ctx.height())</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Checking for buffer-size mismatches</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">small = bytes_alloc(16)
+rc = ctx.set_rgba(64, 64, small)
+if rc &lt; 0:
+    print(&quot;Size mismatch:&quot;, ctx.last_error())</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>copy_rgba</code></div>
 </div>
 <div class="method-item" id="ImageContext.width">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">width</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span></div>
-<div class="kdoc-summary"><p>Returns the current decoded image width in pixels.</p></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Width in pixels (<code>0</code> if nothing is decoded yet).</span></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">width</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span><a class="anchor-link" href="#ImageContext.width" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Returns the current decoded working surface width in pixels.</p>
+<p>Reflects the post-shrink-on-load and post-EXIF-orientation width (for example,</p>
+<p>portrait EXIF orientations <code>5..8</code> swap width and height automatically during</p>
+<p><code>decode()</code>).</p></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Active surface width in pixels, or <code>0</code> if no image has been loaded yet.</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Inspecting output dimensions after shrink-on-load</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;hampi_original.jpg&quot;, 360)
+print(&quot;Thumbnail size:&quot;, ctx.width(), &quot;x&quot;, ctx.height())</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Guarding against an empty context before export</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">if ctx.width() &gt; 0 and ctx.height() &gt; 0:
+    ctx.save_png(&quot;out.png&quot;)</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>height</code></div>
 </div>
 <div class="method-item" id="ImageContext.height">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">height</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span></div>
-<div class="kdoc-summary"><p>Returns the current decoded image height in pixels.</p></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Height in pixels (<code>0</code> if nothing is decoded yet).</span></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">height</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span><a class="anchor-link" href="#ImageContext.height" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Returns the current decoded working surface height in pixels.</p>
+<p>Reflects the post-shrink-on-load and post-EXIF-orientation height.</p></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Active surface height in pixels, or <code>0</code> if no image has been loaded yet.</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Computing aspect ratio after auto-orientation</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;portrait.CR3&quot;, 960)
+ratio = float(ctx.width()) / float(ctx.height())
+print(&quot;Oriented aspect ratio:&quot;, ratio)</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Checking whether a surface is portrait or landscape</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;shot.NEF&quot;, 480)
+is_portrait = ctx.height() &gt; ctx.width()
+print(&quot;Portrait:&quot;, is_portrait)</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>width</code></div>
 </div>
 <div class="method-item" id="ImageContext.copy_rgba">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">copy_rgba</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span></div>
-<div class="kdoc-summary"><p>Copies the active RGBA8 image pixels into a new <code>kirana.buffers</code> byte buffer ready for <code>KiranaUI</code> display.</p></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Contiguous <code>u8</code> RGBA buffer of size <code>width() * height() * 4</code>.</span></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">copy_rgba</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span><a class="anchor-link" href="#ImageContext.copy_rgba" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Copies the active RGBA8 working surface into a new <code>kirana.buffers</code> byte buffer.</p>
+<p>Allocates a contiguous <code>u8</code> buffer of exact size <code>width() * height() * 4</code> bytes</p>
+<p>and copies row-major <code>[R, G, B, A]</code> pixels from native memory. Suitable for</p>
+<p>direct GPU texture upload in <code>KiranaUI</code> or binary caching in <code>KiranaDB</code> without</p>
+<p>re-encoding to PNG or JPEG.</p>
+<p>buffer if no image is loaded).</p></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Contiguous <code>u8</code> buffer of length <code>width() * height() * 4</code> (empty 0-byte</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Uploading a live graded frame directly to a viewport</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;hampi_original.jpg&quot;, 960)
+ctx.apply_recipe({&quot;exposure&quot;: 0.35, &quot;vibrance&quot;: 0.25})
+rgba = ctx.copy_rgba()
+print(&quot;Copied pixels for&quot;, ctx.width(), &quot;x&quot;, ctx.height())</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Reading a specific pixel&#39;s RGBA channels</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kirana.buffers import get as buf_get
+
+ctx.decode(&quot;hampi_original.jpg&quot;, 64)
+rgba = ctx.copy_rgba()
+print(&quot;Top-left RGBA:&quot;, buf_get(rgba, 0), buf_get(rgba, 1), buf_get(rgba, 2), buf_get(rgba, 3))</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>set_rgba</code></div>
 </div>
 <div class="method-item" id="ImageContext.to_tensor_f32">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">to_tensor_f32</strong><span class="arg-punct">(</span><span class="arg-name">target_size</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">224</span><span class="arg-punct">)</span></span></div>
-<div class="kdoc-summary"><p>Converts the current image into a bilinearly resampled, letterboxed, CLIP-normalized <code>NCHW f32</code> tensor for <code>KiranaONNX</code>.</p></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">to_tensor_f32</strong><span class="arg-punct">(</span><span class="arg-name">target_size</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">224</span><span class="arg-punct">)</span></span><a class="anchor-link" href="#ImageContext.to_tensor_f32" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Converts the active surface into a bilinearly resampled, letterboxed, CLIP-normalized <code>NCHW f32</code> tensor.</p>
+<p>Allocates a contiguous <code>f32</code> buffer of <code>3 * target_size * target_size</code> elements</p>
+<p>(<code>[1, 3, target_size, target_size]</code> planar layout: R plane, G plane, B plane).</p>
+<p>Scales the longest side to <code>target_size</code> using pixel-center-aligned bilinear</p>
+<p>interpolation, centers the image inside the square frame, pads any letterbox</p>
+<p>bars with normalized mid-gray (<code>0.5</code>), and normalizes each channel with OpenAI</p>
+<p>CLIP statistics:</p>
+<ul>
+<li><code>mean = [0.48145466, 0.4578275, 0.40821073]</code></li>
+<li><code>std  = [0.26862954, 0.26130258, 0.27577711]</code></li>
+</ul>
+<p>CLIP, ResNet, and ViT models; valid range <code>1..65536</code>).</p>
+<p><code>target_size</code> is <code>&lt;= 0</code> or <code>&gt; 65536</code>.</p>
+<p>avoid decoding full 50 MP RAW previews solely for neural inference.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>target_size</code></td><td>Square spatial dimension (default <code>224</code> for CLIP / ResNet / ViT).</td></tr>
+<tr><td><code>target_size</code></td><td>Output square spatial dimension in pixels (default <code>224</code> for</td></tr>
 </tbody></table></div></div>
 <div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Contiguous <code>f32</code> buffer of length <code>3 * target_size * target_size</code>.</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
-<li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> is closed, empty, or <code>target_size</code> is invalid.</li>
+<li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> is closed, no image is loaded, or</li>
 </ul></div>
-<div class="kdoc-sec"><h4>Example</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">tensor = ctx.to_tensor_f32(224)</code></pre></div></div>
+<div class="callout callout-note"><div class="callout-title">NOTE</div><p>Decode at <code>max_dim = 480</code> or <code>640</code> before calling <code>to_tensor_f32(224)</code> to</p></div>
+<div class="kdoc-sec"><h4>Example &mdash; Exporting a 224x224 CLIP tensor for KiranaONNX</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;hampi_original.jpg&quot;, 640)
+tensor = ctx.to_tensor_f32(224)</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Exporting a higher-resolution 384x384 vision tensor</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;hampi_original.jpg&quot;, 640)
+tensor_384 = ctx.to_tensor_f32(384)</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Handling an empty context safely</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">fresh = create_image_context()
+try:
+    _ = fresh.to_tensor_f32(224)
+except err:
+    print(&quot;Cannot export tensor before decode:&quot;, fresh.last_error())
+finally:
+    fresh.close()</code></pre></div></div>
 </div>
 <div class="method-item" id="ImageContext.phash_hex">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">phash_hex</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">str</span></div>
-<div class="kdoc-summary"><p>Computes a 64-bit box-averaged DCT perceptual hash (<code>pHash64</code>) resistant to resizing and recompression.</p>
-<p>Pair with <code>KiranaVec.hamming_hex()</code> to detect near-duplicate bursts.</p></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>16-character lowercase hexadecimal hash string.</span></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">phash_hex</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">str</span><a class="anchor-link" href="#ImageContext.phash_hex" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Computes a 64-bit box-averaged DCT perceptual hash (<code>pHash64</code>) as lowercase hex.</p>
+<p>Downsamples the active surface into a <code>32x32</code> box-averaged Rec. 601 luminance</p>
+<p>grid, runs a separable 2D DCT-II into the top-left <code>8x8</code> low-frequency block</p>
+<p>using a compile-time cosine table, and sets bit <code>i</code> (<code>1..63</code>) when AC coefficient</p>
+<p><code>i</code> exceeds the median of the 63 AC coefficients (bit <code>0</code> / DC is always <code>0</code>).</p>
+<p>Returns a 16-character lowercase hex string so all 64 bits remain exact on both</p>
+<p>48-bit tagged VM integers and 64-bit Native AOT builds.</p>
+<p>if the surface is empty or smaller than <code>2x2</code> pixels).</p></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>16-character lowercase hexadecimal string (returns <code>&quot;0000000000000000&quot;</code></span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Computing pHash64 for burst deduplication</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;burst_001.CR3&quot;, 256)
+ph = ctx.phash_hex()
+print(&quot;pHash64:&quot;, ph)</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Comparing hashes across a RAW preview and recompressed JPEG</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;hampi_original.jpg&quot;, 480)
+h1 = ctx.phash_hex()
+ctx.save_jpg(&quot;tmp_q75.jpg&quot;, 75)
+ctx.decode(&quot;tmp_q75.jpg&quot;, 480)
+h2 = ctx.phash_hex()
+print(&quot;Original:&quot;, h1, &quot;| Recompressed:&quot;, h2)</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>dhash_hex</code></div>
 </div>
 <div class="method-item" id="ImageContext.dhash_hex">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">dhash_hex</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">str</span></div>
-<div class="kdoc-summary"><p>Computes a fast 64-bit box-averaged horizontal gradient difference hash (<code>dHash64</code>).</p></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>16-character lowercase hexadecimal hash string.</span></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">dhash_hex</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">str</span><a class="anchor-link" href="#ImageContext.dhash_hex" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Computes a 64-bit box-averaged horizontal gradient difference hash (<code>dHash64</code>) as hex.</p>
+<p>Downsamples the active surface into a <code>9x8</code> box-averaged Rec. 601 luminance grid</p>
+<p>and compares adjacent horizontal cells (<code>grid[y][x] &gt; grid[y][x + 1]</code>) to emit</p>
+<p>64 bits. Faster than <code>phash_hex()</code> for first-pass near-identical burst screening</p>
+<p>while still avoiding single-pixel nearest-neighbor aliasing.</p>
+<p>if the surface is empty or smaller than <code>2x2</code> pixels).</p></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>16-character lowercase hexadecimal string (returns <code>&quot;0000000000000000&quot;</code></span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Fast burst fingerprint alongside pHash64</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;hampi_original.jpg&quot;, 256)
+print(&quot;dHash:&quot;, ctx.dhash_hex(), &quot;| pHash:&quot;, ctx.phash_hex())</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Checking an empty context returns the zero fingerprint</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">fresh = create_image_context()
+try:
+    print(&quot;Empty dHash:&quot;, fresh.dhash_hex())
+finally:
+    fresh.close()</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>phash_hex</code></div>
 </div>
 <div class="method-item" id="ImageContext.sharpness">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">sharpness</strong><span class="arg-punct">(</span><span class="arg-name">x</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">0</span><span class="arg-punct">, </span><span class="arg-name">y</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">0</span><span class="arg-punct">, </span><span class="arg-name">w</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">0</span><span class="arg-punct">, </span><span class="arg-name">h</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">0</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">float</span></div>
-<div class="kdoc-summary"><p>Scores focus sharpness using contrast-normalized Tenengrad (Sobel gradient energy) across the full frame or an ROI.</p>
-<p>Supports coordinates up to <code>65535px</code> on both VM and Native AOT runtimes.</p></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">sharpness</strong><span class="arg-punct">(</span><span class="arg-name">x</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">0</span><span class="arg-punct">, </span><span class="arg-name">y</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">0</span><span class="arg-punct">, </span><span class="arg-name">w</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">0</span><span class="arg-punct">, </span><span class="arg-name">h</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">0</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">float</span><a class="anchor-link" href="#ImageContext.sharpness" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Scores optical focus sharpness using contrast-normalized Tenengrad (Sobel gradient energy).</p>
+<p>Evaluates <code>3x3</code> Sobel horizontal and vertical luminance gradients inside either</p>
+<p>the full image (when <code>w &lt;= 0</code> or <code>h &lt;= 0</code>) or the specified ROI rectangle</p>
+<p><code>(x, y, w, h)</code>. Gradients with squared magnitude <code>&lt;= 400.0</code> are gated out to</p>
+<p>suppress high-ISO sensor grain; the remaining mean gradient magnitude is divided</p>
+<p>by <code>max(roi_luma_stddev, 18.0)</code> and scaled by <code>1 / 6.5</code> into <code>[0.0, 1.0]</code>.</p>
+<p>Coordinates are clamped to <code>0..65535</code> and sent via <code>kimg_set_roi()</code> followed by</p>
+<p><code>kimg_sharpness_roi(handle, -1)</code> so large ROIs (beyond 2048 px) remain bit-exact</p>
+<p>on both 48-bit VM integers and 64-bit AOT targets.</p>
+<p>positive values clamped to <code>65535</code>).</p>
+<p>positive values clamped to <code>65535</code>).</p>
+<p>is smaller than <code>4x4</code> pixels or empty). Higher values indicate sharper edges.</p>
+<p>box instead of scoring the full bokeh-heavy frame.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>x</code></td><td>Region-of-interest left coordinate (<code>0..65535</code>; leave all zeros for full image).</td></tr>
-<tr><td><code>y</code></td><td>Region-of-interest top coordinate (<code>0..65535</code>).</td></tr>
-<tr><td><code>w</code></td><td>Region-of-interest width (<code>0</code> for full image).</td></tr>
-<tr><td><code>h</code></td><td>Region-of-interest height (<code>0</code> for full image).</td></tr>
+<tr><td><code>x</code></td><td>Region-of-interest left coordinate in pixels (<code>0..65535</code>, clamped).</td></tr>
+<tr><td><code>y</code></td><td>Region-of-interest top coordinate in pixels (<code>0..65535</code>, clamped).</td></tr>
+<tr><td><code>w</code></td><td>Region-of-interest width in pixels (<code>&lt;= 0</code> evaluates the full frame;</td></tr>
+<tr><td><code>h</code></td><td>Region-of-interest height in pixels (<code>&lt;= 0</code> evaluates the full frame;</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Normalized sharpness score in <code>[0.0, 1.0]</code> (higher values indicate sharper focus).</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Normalized focus sharpness score in <code>[0.0, 1.0]</code> (<code>0.0</code> if the surface</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
+<div class="callout callout-note"><div class="callout-title">NOTE</div><p>On shallow-depth-of-field portraits, pass the detected face or eye bounding</p></div>
+<div class="kdoc-sec"><h4>Example &mdash; Full-frame sharpness scoring with default arguments</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;hampi_original.jpg&quot;, 960)
+print(&quot;Full-frame sharpness:&quot;, ctx.sharpness())</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Scoring a center-subject ROI for portrait culling</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;portrait.NEF&quot;, 960)
+w = ctx.width()
+h = ctx.height()
+score = ctx.sharpness(w // 6, h // 6, (w * 2) // 3, (h * 2) // 3)
+print(&quot;Subject sharpness:&quot;, score)</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; High-resolution eye ROI above 2048 px</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;portrait.CR3&quot;, 0)
+eye_score = ctx.sharpness(2480, 1190, 420, 195)
+if eye_score &gt;= 0.65:
+    print(&quot;Tack-sharp keeper:&quot;, eye_score)</code></pre></div></div>
 </div>
 <div class="method-item" id="ImageContext.analyze_scene">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">analyze_scene</strong><span class="arg-punct">(</span><span class="arg-name">iso_hint</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">0</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">dict</span></div>
-<div class="kdoc-summary"><p>Analyzes luminance distribution, shadow/highlight clipping, backlit score, noise floor, and white-balance gains.</p></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">analyze_scene</strong><span class="arg-punct">(</span><span class="arg-name">iso_hint</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">0</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">dict</span><a class="anchor-link" href="#ImageContext.analyze_scene" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Analyzes luminance, clipping, backlighting, noise floor, white balance, and auto-grade suggestions.</p>
+<p>Subsamples an approximately <code>128x128</code> grid across the active surface. Computes</p>
+<p>Rec. 601 average luminance, shadow clipping (<code>luma &lt; 0.04</code>), highlight clipping</p>
+<p>(<code>luma &gt; 0.96</code>), backlighting (<code>max(0, border_luma - center_luma)</code>), flat-area</p>
+<p>pixel noise combined with <code>iso_hint</code>, 40%-damped gray-world red/blue white-balance</p>
+<p>gains (<code>[0.80, 1.25]</code>), and conservative auto-grading targets (<code>suggested_ev</code>,</p>
+<p><code>suggested_shadows</code>, <code>suggested_highlights</code>).</p>
+<p><code>&gt;= 1600</code>, adds up to <code>0.60</code> (<code>min(0.6, iso_hint / 12800.0)</code>) to <code>noise_floor</code>.</p>
+<p><code>highlight_clip_pct</code>, <code>backlit_score</code>, <code>noise_floor</code>, <code>wb_r_gain</code>, <code>wb_b_gain</code>,</p>
+<p><code>suggested_ev</code>, <code>suggested_shadows</code>, and <code>suggested_highlights</code>. Returns neutral</p>
+<p>defaults (<code>mean_luma = 0.5</code>, gains <code>1.0</code>, suggestions <code>0.0</code>) on an empty surface.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>iso_hint</code></td><td>Camera ISO value from EXIF (<code>0</code> if unknown) for noise-floor estimation.</td></tr>
+<tr><td><code>iso_hint</code></td><td>Camera ISO speed from <code>probe_exif()[&quot;iso&quot;]</code> (default <code>0</code>). When</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Dictionary containing <code>mean_luma</code>, <code>shadow_clip_pct</code>, <code>highlight_clip_pct</code>, <code>backlit_score</code>, <code>noise_floor</code>, <code>wb_r_gain</code>, <code>wb_b_gain</code>, <code>suggested_ev</code>, <code>suggested_shadows</code>, and <code>suggested_highlights</code>.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Dictionary containing 10 float keys: <code>mean_luma</code>, <code>shadow_clip_pct</code>,</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Feeding EXIF ISO into scene analysis and auto-grading</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">meta = ctx.probe_exif(&quot;hampi_original.jpg&quot;)
+iso = meta[&quot;iso&quot;] if meta.contains(&quot;iso&quot;) else 0
+ctx.decode(&quot;hampi_original.jpg&quot;, 480)
+scene = ctx.analyze_scene(iso)
+ctx.apply_recipe({
+    &quot;exposure&quot;: scene[&quot;suggested_ev&quot;],
+    &quot;shadows&quot;: scene[&quot;suggested_shadows&quot;],
+    &quot;highlights&quot;: scene[&quot;suggested_highlights&quot;]
+})</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Detecting backlit or clipped exposures during photo culling</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;sunset_portrait.CR3&quot;, 480)
+s = ctx.analyze_scene(400)
+if s[&quot;backlit_score&quot;] &gt; 0.14:
+    print(&quot;Backlit subject; suggested shadow lift:&quot;, s[&quot;suggested_shadows&quot;])
+if s[&quot;highlight_clip_pct&quot;] &gt; 5.0:
+    print(&quot;Blown highlights (%):&quot;, s[&quot;highlight_clip_pct&quot;])</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>apply_recipe</code></div>
 </div>
 <div class="method-item" id="ImageContext.histogram_rgba">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">histogram_rgba</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span></div>
-<div class="kdoc-summary"><p>Computes 256-bin histograms for Red, Green, Blue, and Luminance channels (<code>4 * 256 = 1024</code> bins).</p></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Contiguous <code>i32</code> buffer of length <code>1024</code>.</span></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">histogram_rgba</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span><a class="anchor-link" href="#ImageContext.histogram_rgba" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Computes 256-bin histograms for Red, Green, Blue, and Luminance (<code>1024</code> bins total).</p>
+<p>Returns a contiguous <code>i32</code> buffer of length <code>1024</code> (<code>4,096</code> bytes) laid out as:</p>
+<ul>
+<li><code>0..255</code>: Red channel counts</li>
+<li><code>256..511</code>: Green channel counts</li>
+<li><code>512..767</code>: Blue channel counts</li>
+<li><code>768..1023</code>: Fast integer Rec. 601 luminance <code>(77*R + 150*G + 29*B) &gt;&gt; 8</code></li>
+</ul>
+<p>On large images, strides evenly across ~160,000 pixels (<code>step = max(1, total / 160000)</code>)</p>
+<p>so histogram generation stays sub-millisecond regardless of resolution.</p></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Contiguous <code>i32</code> buffer of length <code>1024</code> (all zeros if surface is empty).</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Inspecting shadow and highlight bin counts</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kirana.buffers import get as buf_get
+
+ctx.decode(&quot;hampi_original.jpg&quot;, 480)
+hist = ctx.histogram_rgba()
+deep_shadows = buf_get(hist, 768) + buf_get(hist, 769) + buf_get(hist, 770)
+pure_whites = buf_get(hist, 1021) + buf_get(hist, 1022) + buf_get(hist, 1023)
+print(&quot;Shadow bins:&quot;, deep_shadows, &quot;| Highlight bins:&quot;, pure_whites)</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Checking channel clipping across R, G, and B separately</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kirana.buffers import get as buf_get
+
+ctx.decode(&quot;hampi_original.jpg&quot;, 480)
+h = ctx.histogram_rgba()
+print(&quot;Clipped 255 counts R/G/B:&quot;, buf_get(h, 255), buf_get(h, 511), buf_get(h, 767))</code></pre></div></div>
 </div>
 <div class="method-item" id="ImageContext.apply_recipe">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">apply_recipe</strong><span class="arg-punct">(</span><span class="arg-name">recipe</span><span class="arg-punct">: </span><span class="ty">dict</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span></div>
-<div class="kdoc-summary"><p>Applies a linear-light studio color grading recipe in place (with local midtone clarity and frequency-separation skin polish).</p></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">apply_recipe</strong><span class="arg-punct">(</span><span class="arg-name">recipe</span><span class="arg-punct">: </span><span class="ty">dict</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span><a class="anchor-link" href="#ImageContext.apply_recipe" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Applies a linear-light studio color grading recipe in place on the active surface.</p>
+<p>Executes a deterministic 6-stage pipeline scaled by <code>strength</code> (<code>[0.0, 1.0]</code>, default</p>
+<p><code>1.0</code>): (1) comptime 256-entry IEC 61966-2-1 sRGB-to-linear LUT, (2) physical <code>2^EV</code></p>
+<p>exposure gain and <code>temp</code>/<code>tint</code> white balance, (3) quadratic filmic shadow/highlight</p>
+<p>recovery plus soft highlight shoulder roll-off above <code>0.85</code> linear, (4) 4097-entry</p>
+<p>interpolated linear-to-sRGB LUT with midpoint contrast and skin-protected vibrance</p>
+<p>(<code>0.45x</code> on warm skin hues) plus saturation, (5) O(1)-per-pixel 7x7 separable box-blur</p>
+<p>midtone <code>clarity</code> weighted by <code>4 * L * (1 - L)</code>, and (6) zero-smear 2-row scratch</p>
+<p>frequency-separation <code>skin_polish</code> preserving 65% high-frequency micro-texture.</p>
+<p>Unknown dictionary keys are ignored, omitted keys default to <code>0.0</code> (or <code>1.0</code> for</p>
+<p><code>strength</code>), <code>&quot;warmth&quot;</code> is accepted as an alias for <code>&quot;temp&quot;</code>, and non-finite floats</p>
+<p>fall back to their neutral defaults. Alpha values are preserved untouched.</p>
+<p>clamped to <code>[-4.0, +4.0]</code>), <code>contrast</code> (<code>-1.0..+1.0</code>), <code>highlights</code> (<code>-1.0..+1.0</code>),</p>
+<p><code>shadows</code> (<code>-1.0..+1.0</code>), <code>temp</code> or alias <code>warmth</code> (<code>-1.0..+1.0</code>), <code>tint</code></p>
+<p>(<code>-1.0..+1.0</code>), <code>vibrance</code> (<code>-1.0..+1.0</code>), <code>saturation</code> (<code>-1.0..+1.0</code>), <code>clarity</code></p>
+<p>(<code>-1.0..+1.0</code>), <code>skin_polish</code> (<code>0.0..+1.0</code>), and <code>strength</code> (<code>0.0..1.0</code>).</p>
+<p>example, wrong value types such as a string for <code>exposure</code>).</p>
+<p>independent grading previews to avoid stacking recipes unintentionally.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>recipe</code></td><td>Dictionary with optional keys <code>exposure</code>, <code>contrast</code>, <code>highlights</code>, <code>shadows</code>, <code>temp</code> (alias <code>warmth</code>), <code>tint</code>, <code>vibrance</code>, <code>saturation</code>, <code>clarity</code>, <code>skin_polish</code>, and <code>strength</code>.</td></tr>
+<tr><td><code>recipe</code></td><td>Dictionary with optional numeric keys: <code>exposure</code> (<code>-2.0..+2.0</code>,</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success, or a negative error code if the JSON recipe is invalid.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success, <code>-1</code> on null JSON, or <code>-2</code> if JSON parsing fails (for</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
-<div class="kdoc-sec"><h4>Example</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.apply_recipe({&quot;exposure&quot;: 0.55, &quot;shadows&quot;: 0.50, &quot;highlights&quot;: -0.35, &quot;temp&quot;: 0.20, &quot;clarity&quot;: 0.25, &quot;vibrance&quot;: 0.25})</code></pre></div></div>
+<div class="callout callout-note"><div class="callout-title">NOTE</div><p>Modifies the active surface in place; re-decode the source image between</p></div>
+<div class="kdoc-sec"><h4>Example &mdash; Exposure lift, shadow recovery, and highlight roll-off</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;hampi_original.jpg&quot;, 960)
+rc = ctx.apply_recipe({
+    &quot;exposure&quot;: 0.55,
+    &quot;shadows&quot;: 0.50,
+    &quot;highlights&quot;: -0.35,
+    &quot;contrast&quot;: 0.14,
+    &quot;clarity&quot;: 0.15
+})</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Portrait polish using warmth alias and partial master strength</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;portrait.CR3&quot;, 960)
+ctx.apply_recipe({
+    &quot;warmth&quot;: 0.15,
+    &quot;vibrance&quot;: 0.18,
+    &quot;skin_polish&quot;: 0.35,
+    &quot;strength&quot;: 0.75
+})</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Checking return code for malformed recipe types</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">rc = ctx.apply_recipe({&quot;exposure&quot;: &quot;not-a-number&quot;})
+if rc != 0:
+    print(&quot;Invalid recipe:&quot;, ctx.last_error())</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>apply_look</code></div>
 </div>
 <div class="method-item" id="ImageContext.apply_lut3d">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">apply_lut3d</strong><span class="arg-punct">(</span><span class="arg-name">lut_f32_buf</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span></div>
-<div class="kdoc-summary"><p>Applies a custom <code>33 x 33 x 33</code> RGB <code>f32</code> 3D lookup table via tetrahedral interpolation (R-fastest order).</p></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">apply_lut3d</strong><span class="arg-punct">(</span><span class="arg-name">lut_f32_buf</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span><a class="anchor-link" href="#ImageContext.apply_lut3d" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Applies a <code>33 x 33 x 33</code> RGB <code>f32</code> 3D lookup table in place via tetrahedral interpolation.</p>
+<p>Evaluates each pixel&#39;s sRGB <code>[R, G, B]</code> triple against the 33-point lattice using</p>
+<p>6-tetrahedra simplex interpolation along the neutral gray diagonal <code>(0,0,0)-&gt;(1,1,1)</code></p>
+<p>to avoid trilinear hue banding. Expects <strong>R-fastest</strong> memory order matching <code>.cube</code></p>
+<p>files and AdaInt/SepLUT ONNX outputs: <code>index = ((b * 33 + g) * 33 + r) * 3</code>.</p>
+<p>Output channels are clamped to <code>[0.0, 1.0]</code> and rounded to 8-bit sRGB; alpha is</p>
+<p>preserved untouched.</p>
+<p>(<code>107,811</code>) floats (<code>431,244</code> bytes) in <code>[0.0, 1.0]</code> RGB range.</p>
+<p>is smaller than <code>431,244</code> bytes.</p>
+<p>batch. To adjust LUT opacity, blend the LUT entries toward the identity cube before</p>
+<p>calling <code>apply_lut3d()</code>.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>lut_f32_buf</code></td><td>Contiguous <code>f32</code> buffer containing <code>33 * 33 * 33 * 3</code> floats (<code>431,244</code> bytes).</td></tr>
+<tr><td><code>lut_f32_buf</code></td><td>Contiguous <code>f32</code> buffer holding at least <code>33 * 33 * 33 * 3</code></td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success, or a negative error code on invalid buffer size.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success, <code>-1</code> if the buffer pointer is null, or <code>-2</code> if the buffer</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
+<div class="callout callout-note"><div class="callout-title">NOTE</div><p>Allocate and fill the LUT buffer once, then reuse it across an entire photo</p></div>
+<div class="kdoc-sec"><h4>Example &mdash; Building and applying an identity 33^3 LUT buffer</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kirana.buffers import alloc, set as buf_set
+
+dim = 33
+lut = alloc(&quot;f32&quot;, dim * dim * dim * 3)
+b = 0
+while b &lt; dim:
+    g = 0
+    while g &lt; dim:
+        r = 0
+        while r &lt; dim:
+            o = ((b * dim + g) * dim + r) * 3
+            buf_set(lut, o, float(r) / 32.0)
+            buf_set(lut, o + 1, float(g) / 32.0)
+            buf_set(lut, o + 2, float(b) / 32.0)
+            r = r + 1
+        g = g + 1
+    b = b + 1
+ctx.apply_lut3d(lut)</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Handling an undersized LUT buffer cleanly</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kirana.buffers import alloc
+
+bad_lut = alloc(&quot;f32&quot;, 100)
+if ctx.apply_lut3d(bad_lut) != 0:
+    print(&quot;LUT rejected:&quot;, ctx.last_error())</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>apply_recipe</code></div>
 </div>
 <div class="method-item" id="ImageContext.apply_look">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">apply_look</strong><span class="arg-punct">(</span><span class="arg-name">look_name</span><span class="arg-punct">: </span><span class="ty">str</span><span class="arg-punct">, </span><span class="arg-name">strength_pct</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">80</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span></div>
-<div class="kdoc-summary"><p>Applies a named built-in studio color grading look preset.</p>
-<p>Supported presets: <code>&quot;editorial_clean&quot;</code>, <code>&quot;warm_film&quot;</code>, <code>&quot;airy_bright&quot;</code>, <code>&quot;rich_moody&quot;</code>, <code>&quot;classic_bw&quot;</code> (any other name applies a balanced universal enhance).</p></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">apply_look</strong><span class="arg-punct">(</span><span class="arg-name">look_name</span><span class="arg-punct">: </span><span class="ty">str</span><span class="arg-punct">, </span><span class="arg-name">strength_pct</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">80</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span><a class="anchor-link" href="#ImageContext.apply_look" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Applies a named built-in linear-light studio look preset in place.</p>
+<p>Maps <code>look_name</code> (case-insensitive) to a curated <code>Recipe</code> scaled by <code>strength_pct</code></p>
+<p>(clamped to <code>0..100</code> -&gt; <code>0.0..1.0</code>) and runs the full <code>apply_recipe()</code> pipeline:</p>
+<ul>
+<li><code>&quot;editorial_clean&quot;</code>: contrast <code>+0.18</code>, highlights <code>-0.22</code>, shadows <code>+0.18</code>,</li>
+</ul>
+<p>vibrance <code>+0.12</code>, clarity <code>+0.08</code>, skin_polish <code>0.25</code>.</p>
+<ul>
+<li><code>&quot;warm_film&quot;</code>: exposure <code>+0.08</code>, contrast <code>+0.12</code>, temp <code>+0.22</code>, tint <code>+0.04</code>,</li>
+</ul>
+<p>shadows <code>+0.22</code>, vibrance <code>+0.15</code>.</p>
+<ul>
+<li><code>&quot;airy_bright&quot;</code>: exposure <code>+0.25</code>, contrast <code>-0.06</code>, highlights <code>-0.30</code>,</li>
+</ul>
+<p>shadows <code>+0.42</code>, temp <code>+0.08</code>, vibrance <code>+0.08</code>.</p>
+<ul>
+<li><code>&quot;rich_moody&quot;</code>: exposure <code>-0.10</code>, contrast <code>+0.28</code>, highlights <code>-0.18</code>,</li>
+</ul>
+<p>shadows <code>-0.12</code>, temp <code>-0.06</code>, vibrance <code>+0.20</code>, clarity <code>+0.14</code>.</p>
+<ul>
+<li><code>&quot;classic_bw&quot;</code>: contrast <code>+0.30</code>, highlights <code>-0.15</code>, shadows <code>+0.15</code>,</li>
+</ul>
+<p>saturation <code>-1.00</code>, clarity <code>+0.18</code>.</p>
+<ul>
+<li>Any other string: balanced universal enhance (<code>exposure +0.05</code>, <code>contrast +0.10</code>,</li>
+</ul>
+<p><code>highlights -0.15</code>, <code>shadows +0.20</code>, <code>vibrance +0.14</code>, <code>skin_polish 0.18</code>).</p>
+<p>A value of <code>0</code> leaves the image unchanged.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
 <tr><td><code>look_name</code></td><td>Case-insensitive preset identifier string.</td></tr>
-<tr><td><code>strength_pct</code></td><td>Blend intensity from <code>0</code> to <code>100</code> (default <code>80</code>).</td></tr>
+<tr><td><code>strength_pct</code></td><td>Blend intensity percentage (<code>0..100</code>, clamped; default <code>80</code>).</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success, or <code>-1</code> on null arguments.</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Applying a golden-hour film look at 85% strength</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;hampi_original.jpg&quot;, 960)
+ctx.apply_look(&quot;warm_film&quot;, 85)
+ctx.save_jpg(&quot;hampi_warm_film.jpg&quot;, 92)</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Generating monochrome contact-sheet previews</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;hampi_original.jpg&quot;, 480)
+ctx.apply_look(&quot;classic_bw&quot;, 100)
+ctx.save_jpg(&quot;hampi_bw.jpg&quot;, 90)</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Comparing presets without stacking edits</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">for preset in [&quot;editorial_clean&quot;, &quot;airy_bright&quot;, &quot;rich_moody&quot;]:
+    ctx.decode(&quot;hampi_original.jpg&quot;, 960)
+    ctx.apply_look(preset, 80)
+    ctx.save_jpg(&quot;preview_&quot; + preset + &quot;.jpg&quot;, 90)</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>apply_recipe</code></div>
 </div>
 <div class="method-item" id="ImageContext.save_png">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">save_png</strong><span class="arg-punct">(</span><span class="arg-name">path</span><span class="arg-punct">: </span><span class="ty">str</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span></div>
-<div class="kdoc-summary"><p>Encodes and writes the current working image as a lossless 4-channel RGBA PNG file (UTF-8 paths supported).</p></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">save_png</strong><span class="arg-punct">(</span><span class="arg-name">path</span><span class="arg-punct">: </span><span class="ty">str</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span><a class="anchor-link" href="#ImageContext.save_png" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Encodes and writes the active working surface as a lossless 4-channel RGBA PNG file.</p>
+<p>Uses <code>stb_image_write</code> compiled with <code>STBIW_WINDOWS_UTF8</code> so non-ASCII paths work</p>
+<p>consistently on Windows, Linux, and macOS. Fails cleanly with <code>-1</code> if the surface</p>
+<p>is empty (<code>width() == 0</code> or <code>height() == 0</code>) or the destination path cannot be opened.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>path</code></td><td>Destination <code>.png</code> file path.</td></tr>
+<tr><td><code>path</code></td><td>Destination <code>.png</code> file path (parent directory must already exist).</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success, or <code>-1</code> on failure.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success, or <code>-1</code> on failure (check <code>last_error()</code> for details).</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Saving a lossless RGBA intermediate frame</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;hampi_original.jpg&quot;, 960)
+if ctx.save_png(&quot;hampi_lossless.png&quot;) != 0:
+    print(&quot;PNG save failed:&quot;, ctx.last_error())</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Writing to a Unicode filename across platforms</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">rc = ctx.save_png(&quot;out/ಹಂಪಿ_ಚಿತ್ರ.png&quot;)
+print(&quot;Saved PNG rc:&quot;, rc)</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>save_jpg</code></div>
 </div>
 <div class="method-item" id="ImageContext.save_jpg">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">save_jpg</strong><span class="arg-punct">(</span><span class="arg-name">path</span><span class="arg-punct">: </span><span class="ty">str</span><span class="arg-punct">, </span><span class="arg-name">quality</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">94</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span></div>
-<div class="kdoc-summary"><p>Encodes and writes the current working image as a baseline JPEG file (UTF-8 paths supported).</p></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">save_jpg</strong><span class="arg-punct">(</span><span class="arg-name">path</span><span class="arg-punct">: </span><span class="ty">str</span><span class="arg-punct">, </span><span class="arg-name">quality</span><span class="arg-punct">: </span><span class="ty">int</span><span class="arg-punct"> = </span><span class="arg-def">94</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span><a class="anchor-link" href="#ImageContext.save_jpg" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Encodes and writes the active working surface as a baseline JPEG file.</p>
+<p>Uses <code>stb_image_write</code> compiled with <code>STBIW_WINDOWS_UTF8</code> for full UTF-8 path</p>
+<p>support. The alpha channel is dropped during baseline JPEG encoding and <code>quality</code></p>
+<p>is clamped internally to <code>1..100</code>. Fails cleanly with <code>-1</code> if the surface is empty</p>
+<p>or the destination path cannot be created.</p>
+<p>Use <code>85..88</code> for gallery thumbnails and <code>92..95</code> for studio client exports.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>path</code></td><td>Destination <code>.jpg</code> file path.</td></tr>
-<tr><td><code>quality</code></td><td>JPEG quality from <code>1</code> to <code>100</code> (default <code>94</code>).</td></tr>
+<tr><td><code>path</code></td><td>Destination <code>.jpg</code> file path (parent directory must already exist).</td></tr>
+<tr><td><code>quality</code></td><td>JPEG encoder quality from <code>1</code> to <code>100</code> (clamped; default <code>94</code>).</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success, or <code>-1</code> on failure.</span></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success, or <code>-1</code> on failure (check <code>last_error()</code> for details).</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
 <li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
 </ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Exporting a studio-quality JPEG deliverable</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;hampi_original.jpg&quot;, 0)
+ctx.apply_look(&quot;editorial_clean&quot;, 80)
+if ctx.save_jpg(&quot;hampi_master.jpg&quot;, 94) != 0:
+    print(&quot;JPEG save failed:&quot;, ctx.last_error())</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Generating a compact 360 px gallery thumbnail</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;hampi_original.jpg&quot;, 360)
+ctx.save_jpg(&quot;hampi_thumb_360.jpg&quot;, 88)</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>save_png</code></div>
 </div>
 <div class="method-item" id="ImageContext.close">
-<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">close</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span></div>
-<div class="kdoc-summary"><p>Deterministically frees the native imaging context and all working pixel buffers.</p>
-<p>Safe to call multiple times; subsequent calls to context methods raise an error.</p></div>
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">close</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span><a class="anchor-link" href="#ImageContext.close" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Deterministically frees the native imaging context and all owned pixel buffers.</p>
+<p>Calls <code>kimg_ctx_destroy()</code>, releases the FFI pointer handle, and marks this</p>
+<p>context as closed. Calling <code>close()</code> more than once is safe (a no-op on subsequent</p>
+<p>calls), while calling any other method after <code>close()</code> raises a runtime error to</p>
+<p>prevent use-after-free bugs.</p></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>none</code>.</span></div>
+<div class="kdoc-sec"><h4>Example &mdash; Always closing in a finally block</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx = create_image_context()
+try:
+    ctx.decode(&quot;hampi_original.jpg&quot;, 480)
+finally:
+    ctx.close()</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Idempotent double-close safety</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx = create_image_context()
+ctx.close()
+ctx.close()  # Safe no-op</code></pre></div></div>
 </div>
 </div>
 </section>
 <h2 id="functions">Functions</h2>
 <section class="api-card" id="fn-create_image_context">
-<div class="sig"><span class="kind-pill kind-fn">FUNCTION</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">create_image_context</strong><span class="arg-punct">(</span><span class="arg-name">lib_path</span><span class="arg-punct">: </span><span class="ty">str</span><span class="arg-punct"> = </span><span class="tok-str">&quot;&quot;</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">ImageContext</span></div>
-<div class="kdoc-summary"><p>Factory helper creating a ready-to-use <code>ImageContext</code>.</p></div>
+<div class="sig"><span class="kind-pill kind-fn">FUNCTION</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">create_image_context</strong><span class="arg-punct">(</span><span class="arg-name">lib_path</span><span class="arg-punct">: </span><span class="ty">str</span><span class="arg-punct"> = </span><span class="tok-str">&quot;&quot;</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">ImageContext</span><a class="anchor-link" href="#fn-create_image_context" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Factory function that creates and returns a new <code>ImageContext</code>.</p>
+<p>Convenience wrapper around <code>ImageContext(lib_path)</code> for concise imports in scripts</p>
+<p>and worker functions. Reuse the returned context across multiple files and call</p>
+<p><code>ctx.close()</code> in a <code>finally</code> block.</p>
+<p>(leave <code>&quot;&quot;</code> for <code>KIRANAIMG_LIB</code> and <code>kirana.ffi.open(&quot;kiranaimg&quot;)</code> discovery).</p>
+<p>color grading.</p>
+<p>fails.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>lib_path</code></td><td>Optional explicit native library path (leave empty for automatic discovery).</td></tr>
+<tr><td><code>lib_path</code></td><td>Optional explicit path to the native <code>kiranaimg</code> shared library</td></tr>
 </tbody></table></div></div>
-<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Newly allocated <code>ImageContext</code> instance.</span></div>
-<div class="kdoc-sec"><h4>Example</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kiranaimg import create_image_context
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Newly allocated <code>ImageContext</code> ready for probing, decoding, analysis, and</span></div>
+<div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
+<li><code class="err-ty">RuntimeError</code> &mdash; If the native library cannot be loaded or context allocation</li>
+</ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Standard auto-discovered session</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kiranaimg import create_image_context
+
 ctx = create_image_context()
-ctx.decode(&quot;hampi_original.jpg&quot;, 960)
-ctx.close()</code></pre></div></div>
-</section><div class="ko-mob"><a class="ko-mob-brand" href="https://rvanveshana.com" target="_blank" rel="noopener"><img class="ko-mob-logo" src="https://rvanveshana.com/assets/logos/logo1.svg" alt="RV Anveshana" loading="lazy"><div><small>SPONSORED BY</small><strong>RV Anveshana</strong></div></a><a class="ko-mob-btn" href="https://razorpay.me/@ravikiranabyadarahalli" target="_blank" rel="noopener">&hearts; Sponsor</a></div><div class="pager"><a class="pager-card" href="../../guides/use-cases-and-advantages/"><small>&larr; Previous</small><strong>Use Cases And Advantages</strong></a><a class="pager-card right" href="../../api/kiranaimg-loader/"><small>Next &rarr;</small><strong>kiranaimg.loader</strong></a></div><footer>Built with <a href="https://rvanveshana.github.io/kiranadoc/" target="_blank" rel="noopener">KiranaDoc</a> &middot; Author: <strong>Ravikirana Byadarahalli</strong> &middot; Sponsored by <a href="https://rvanveshana.com" target="_blank" rel="noopener"><strong>RV Anveshana</strong></a> &middot; <a href="https://github.com/rvanveshana/kiranaimg/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contribute (Code, Fixes &amp; Docs)</a> &middot; <a href="https://razorpay.me/@ravikiranabyadarahalli" target="_blank" rel="noopener">&hearts; Sponsor</a> &middot; Version latest</footer></main><nav class="toc" aria-label="On this page">
+try:
+    ctx.decode(&quot;hampi_original.jpg&quot;, 960)
+    print(&quot;Sharpness:&quot;, ctx.sharpness())
+finally:
+    ctx.close()</code></pre></div></div>
+<div class="kdoc-sec"><h4>Example &mdash; Passing an explicit native binary path in a packaged app</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kiranaimg import create_image_context
+
+ctx = create_image_context(&quot;vendor/bin/kiranaimg.dll&quot;)
+try:
+    print(&quot;Loaded version:&quot;, ctx.version())
+finally:
+    ctx.close()</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>ImageContext</code></div>
+</section><div class="ko-mob"><a class="ko-mob-brand" href="https://rvanveshana.com" target="_blank" rel="noopener"><img class="ko-mob-logo" src="https://rvanveshana.com/assets/logos/logo1.svg" alt="RV Anveshana" loading="lazy"><div><small>SPONSORED BY</small><strong>RV Anveshana</strong></div></a><a class="ko-mob-btn" href="https://razorpay.me/@ravikiranabyadarahalli" target="_blank" rel="noopener">&hearts; Sponsor</a></div><div class="pager"><a class="pager-card" href="../../api/kiranaimg-loader/"><small>&larr; Previous</small><strong>kiranaimg.loader</strong></a><div></div></div><footer>Built with <a href="https://rvanveshana.github.io/kiranadoc/" target="_blank" rel="noopener">KiranaDoc</a> &middot; Author: <strong>Ravikirana Byadarahalli</strong> &middot; Sponsored by <a href="https://rvanveshana.com" target="_blank" rel="noopener"><strong>RV Anveshana</strong></a> &middot; <a href="https://github.com/rvanveshana/kiranaimg/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contribute (Code, Fixes &amp; Docs)</a> &middot; <a href="https://razorpay.me/@ravikiranabyadarahalli" target="_blank" rel="noopener">&hearts; Sponsor</a> &middot; Version latest</footer></main><nav class="toc" aria-label="On this page">
+<div class="toc-scroll">
 <h3>On This Page</h3>
 <a class="toc-h2" href="#classes">Classes</a>
 <a class="toc-h3" href="#class-ImageContext">ImageContext</a>
 <a class="toc-h2" href="#functions">Functions</a>
 <a class="toc-h3" href="#fn-create_image_context">create_image_context()</a>
+</div>
 <div class="ko-rail" data-kp-rot="6000">
 <div class="ko-rail-lbl">SPONSORED BY</div>
-<a class="ko-rail-tile active" href="https://rvanveshana.com" target="_blank" rel="noopener" data-kp-slide="0"><div class="ko-rail-orb"><img class="ko-rail-logo" src="https://rvanveshana.com/assets/logos/logo1.svg" alt="RV Anveshana" loading="lazy"></div><strong>RV Anveshana</strong><span class="ko-rail-tier">PLATINUM</span></a>
+<a class="ko-rail-tile active" href="https://rvanveshana.com" target="_blank" rel="noopener" data-kp-slide="0" data-kp-weight="3"><div class="ko-rail-orb"><img class="ko-rail-logo" src="https://rvanveshana.com/assets/logos/logo1.svg" alt="RV Anveshana" loading="lazy"></div><strong>RV Anveshana</strong><span class="ko-rail-tier">PLATINUM</span></a>
 <a class="ko-rail-join" href="https://razorpay.me/@ravikiranabyadarahalli" target="_blank" rel="noopener">&hearts; Become a Sponsor</a>
 </div>
-</nav></div><script>const DP='../../';let IDX=[];fetch(DP+'search_index.json').then(r=>r.json()).then(d=>IDX=d).catch(()=>{});fetch(DP+'../versions.json').then(r=>r.json()).then(d=>{if(!d||!d.versions)return;const s=document.querySelector('select.ver');if(!s)return;const cur='latest';s.innerHTML=d.versions.map(v=>'<option value="'+DP+'../'+v+'/'+'"'+(v===cur?' selected':'')+'>'+v+'</option>').join('');}).catch(()=>{});function openSearch(){const m=document.getElementById('search-modal');if(!m)return;m.classList.add('open');const inp=document.getElementById('qm');if(inp){inp.focus();inp.select();}}function closeSearch(){const m=document.getElementById('search-modal');if(m)m.classList.remove('open');}function runSearch(v){const box=document.getElementById('search-hits');if(!box)return;const q=v.trim().toLowerCase();if(!q){box.innerHTML='<div class="s-empty">Type to search guides, classes, methods, and functions...</div>';return;}const hits=IDX.filter(x=>(x.title+' '+x.kind+' '+x.summary).toLowerCase().includes(q)).slice(0,15);box.innerHTML=hits.length?hits.map(h=>'<a href="'+DP+h.url+'" onclick="closeSearch()"><strong>'+h.title+'</strong><span class="s-kind">'+h.kind+'</span><small>'+(h.summary||'')+'</small></a>').join(''):'<div class="s-empty">No matching results.</div>';}document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch();}else if(e.key==='Escape'){closeSearch();}});function copyCode(b){const t=b.nextElementSibling.innerText;navigator.clipboard&&navigator.clipboard.writeText(t);b.innerText='Copied';setTimeout(()=>b.innerText='Copy',1200);}function syncThemeIcons(){const l=document.body.classList.contains('light');const sun=document.getElementById('ico-sun');const moon=document.getElementById('ico-moon');if(sun&&moon){sun.style.display=l?'none':'block';moon.style.display=l?'block':'none';}}function toggleTheme(){document.body.classList.toggle('light');localStorage.setItem('kd_thm',document.body.classList.contains('light')?'light':'dark');syncThemeIcons();}function toggleMenu(){const s=document.querySelector('aside.sidebar');const ov=document.getElementById('nav-overlay');if(s)s.classList.toggle('open');if(ov)ov.classList.toggle('open');}if(localStorage.getItem('kd_thm')==='light')document.body.classList.add('light');syncThemeIcons();(function(){const KW=/\b(def|class|from|import|as|return|if|elif|else|for|in|while|try|except|finally|with|async|await|match|case|raise|pass|break|continue|and|or|not|true|false|none|const|var|fn|pub|struct|enum|export|let|function|SELECT|FROM|WHERE|CREATE|TABLE|INSERT|INTO|VALUES|ORDER|BY|LIMIT|INDEX|ON)\b/g;const TY=/\b(int|float|str|bool|list|dict|set|tuple|void|any|f32|f64|u8|u32|i32|i64|Signal|App|Element|Model|QuerySet|OnnxSession|ModelHub|VectorIndex|PhashIndex|ImageContext|TestSuite)\b/g;function hiLine(line,lang){const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');let out='',i=0,n=line.length;while(i<n){const c=line[i];if((lang!=='css'&&lang!=='json'&&c==='#')||((lang==='zig'||lang==='js'||lang==='ts'||lang==='c'||lang==='css')&&c==='/'&&line[i+1]==='/'&&(i===0||line[i-1]!==':'))){out+='<span class="tok-com">'+esc(line.slice(i))+'</span>';break;}if(c==='"'||c==="'"){let j=i+1;while(j<n&&(line[j]!==c||line[j-1]==='\\'))j++;j=Math.min(n,j+1);out+='<span class="tok-str">'+esc(line.slice(i,j))+'</span>';i=j;continue;}if(c==='@'&&/[A-Za-z_]/.test(line[i+1]||'')){let j=i+1;while(j<n&&/[A-Za-z0-9_.]/.test(line[j]))j++;out+='<span class="tok-dec">'+esc(line.slice(i,j))+'</span>';i=j;continue;}if(/[0-9]/.test(c)&&(i===0||!/[A-Za-z0-9_]/.test(line[i-1]))){let j=i+1;while(j<n&&/[0-9a-fA-Fx._]/.test(line[j]))j++;out+='<span class="tok-num">'+esc(line.slice(i,j))+'</span>';i=j;continue;}if(/[A-Za-z_]/.test(c)){let j=i+1;while(j<n&&/[A-Za-z0-9_]/.test(line[j]))j++;const w=line.slice(i,j);if(KW.test(w)){KW.lastIndex=0;out+='<span class="tok-kw">'+w+'</span>';}else if(TY.test(w)){TY.lastIndex=0;out+='<span class="tok-ty">'+w+'</span>';}else if(line[j]==='('){out+='<span class="tok-fn">'+w+'</span>';}else{out+=esc(w);}i=j;continue;}out+=esc(c);i++;}return out;}document.querySelectorAll('pre code').forEach(el=>{const m=(el.className||'').match(/language-([a-z0-9_-]+)/i);const lang=m?m[1].toLowerCase():'kirana';if(lang==='text'||lang==='plain')return;const raw=el.textContent||'';el.innerHTML=raw.split('\n').map(l=>hiLine(l,lang)).join('\n');});const tocLinks=Array.from(document.querySelectorAll('nav.toc a[href^="#"]'));if(tocLinks.length){const targets=tocLinks.map(a=>document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);const setActive=id=>tocLinks.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+id));const onScroll=()=>{let cur=targets[0]?targets[0].id:'';for(const el of targets){if(el.getBoundingClientRect().top<=100)cur=el.id;}if(cur)setActive(cur);};window.addEventListener('scroll',onScroll,{passive:true});onScroll();}document.querySelectorAll('.ko-hero-tile,.ko-open-tile').forEach(c=>{c.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;c.style.setProperty('--mx',x+'px');c.style.setProperty('--my',y+'px');if(c.classList.contains('ko-hero-tile')){const rx=((y/r.height)-.5)*-7,ry=((x/r.width)-.5)*7;c.style.transform='perspective(600px) rotateX('+rx.toFixed(1)+'deg) rotateY('+ry.toFixed(1)+'deg) translateY(-2px)';}});c.addEventListener('mouseleave',()=>{c.style.transform='';});});document.querySelectorAll('.ko-rail').forEach(b=>{const slides=Array.from(b.querySelectorAll('.ko-rail-tile'));const dots=Array.from(b.querySelectorAll('.ko-rail-dot'));if(slides.length<2)return;let cur=0,paused=false;const show=n=>{cur=(n+slides.length)%slides.length;slides.forEach((s,i)=>s.classList.toggle('active',i===cur));dots.forEach((d,i)=>d.classList.toggle('active',i===cur));};dots.forEach(d=>d.addEventListener('click',()=>show(parseInt(d.getAttribute('data-kp-go')||'0',10))));b.addEventListener('mouseenter',()=>paused=true);b.addEventListener('mouseleave',()=>paused=false);setInterval(()=>{if(!paused)show(cur+1);},parseInt(b.getAttribute('data-kp-rot')||'6000',10));});})();</script></body></html>
+</nav></div><script>const DP="../../";const CUR_VER="latest";function safeHref(u){const s=String(u||'').trim();const p=s.replace(/[\u0000-\u0020\u007f]+/g,'').toLowerCase();if(p.startsWith('javascript:')||p.startsWith('vbscript:')||p.startsWith('data:'))return '#';return s;}function safeVer(v){const s=String(v||'').trim();return /^[A-Za-z0-9._-]+$/.test(s)?s:'';}let IDX=[];fetch(DP+'search_index.json').then(r=>r.json()).then(d=>{if(Array.isArray(d))IDX=d;}).catch(()=>{});fetch(DP+'../versions.json').then(r=>r.json()).then(d=>{if(!d||!Array.isArray(d.versions))return;const s=document.querySelector('select.ver');if(!s)return;s.textContent='';d.versions.forEach(raw=>{const v=safeVer(raw);if(!v)return;const opt=document.createElement('option');opt.value=DP+'../'+encodeURIComponent(v)+'/';opt.textContent=v;if(v===CUR_VER)opt.selected=true;s.appendChild(opt);});}).catch(()=>{});function openSearch(){const m=document.getElementById('search-modal');if(!m)return;m.classList.add('open');const inp=document.getElementById('qm');if(inp){inp.focus();inp.select();}}function closeSearch(){const m=document.getElementById('search-modal');if(m)m.classList.remove('open');}function setSearchMsg(box,msg){box.textContent='';const d=document.createElement('div');d.className='s-empty';d.textContent=msg;box.appendChild(d);}function runSearch(v){const box=document.getElementById('search-hits');if(!box)return;const q=String(v||'').trim().toLowerCase();if(!q){setSearchMsg(box,'Type to search guides, classes, methods, and functions...');return;}const hits=IDX.filter(x=>(String(x.title||'')+' '+String(x.kind||'')+' '+String(x.summary||'')).toLowerCase().includes(q)).slice(0,15);if(!hits.length){setSearchMsg(box,'No matching results.');return;}box.textContent='';hits.forEach(h=>{const a=document.createElement('a');a.href=safeHref(DP+String(h.url||''));a.addEventListener('click',closeSearch);const st=document.createElement('strong');st.textContent=String(h.title||'');const sp=document.createElement('span');sp.className='s-kind';sp.textContent=String(h.kind||'');const sm=document.createElement('small');sm.textContent=String(h.summary||'');a.appendChild(st);a.appendChild(sp);a.appendChild(sm);box.appendChild(a);});}document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openSearch();}else if(e.key==='Escape'){closeSearch();}});function copyCode(b){const t=b.nextElementSibling.innerText;navigator.clipboard&&navigator.clipboard.writeText(t);b.innerText='Copied';setTimeout(()=>b.innerText='Copy',1200);}function syncThemeIcons(){const l=document.body.classList.contains('light');const sun=document.getElementById('ico-sun');const moon=document.getElementById('ico-moon');if(sun&&moon){sun.style.display=l?'none':'block';moon.style.display=l?'block':'none';}}function toggleTheme(){document.body.classList.toggle('light');localStorage.setItem('kd_thm',document.body.classList.contains('light')?'light':'dark');syncThemeIcons();}function toggleMenu(){const s=document.querySelector('aside.sidebar');const ov=document.getElementById('nav-overlay');if(s)s.classList.toggle('open');if(ov)ov.classList.toggle('open');}if(localStorage.getItem('kd_thm')==='light')document.body.classList.add('light');syncThemeIcons();(function(){const KW=/\b(def|class|kriya|roopa|from|import|as|return|if|elif|else|for|in|while|try|except|finally|with|async|await|match|case|raise|pass|break|continue|and|or|not|true|false|none|const|var|fn|pub|struct|enum|export|let|function|SELECT|FROM|WHERE|CREATE|TABLE|INSERT|INTO|VALUES|ORDER|BY|LIMIT|INDEX|ON)\b/g;const TY=/\b(int|float|str|bool|list|dict|set|tuple|void|any|f32|f64|u8|u32|i32|i64|Signal|App|Element|Model|QuerySet|OnnxSession|ModelHub|VectorIndex|PhashIndex|ImageContext|TestSuite)\b/g;function escHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}function hiLine(line,lang){let out='',i=0,n=line.length;while(i<n){const c=line[i];if((lang!=='css'&&lang!=='json'&&c==='#')||((lang==='zig'||lang==='js'||lang==='ts'||lang==='c'||lang==='css')&&c==='/'&&line[i+1]==='/'&&(i===0||line[i-1]!==':'))){out+='<span class="tok-com">'+escHtml(line.slice(i))+'</span>';break;}if(c==='"'||c==="'"){let j=i+1;while(j<n&&(line[j]!==c||line[j-1]==='\\'))j++;j=Math.min(n,j+1);out+='<span class="tok-str">'+escHtml(line.slice(i,j))+'</span>';i=j;continue;}if(c==='@'&&/[A-Za-z_]/.test(line[i+1]||'')){let j=i+1;while(j<n&&/[A-Za-z0-9_.]/.test(line[j]))j++;out+='<span class="tok-dec">'+escHtml(line.slice(i,j))+'</span>';i=j;continue;}if(/[0-9]/.test(c)&&(i===0||!/[A-Za-z0-9_]/.test(line[i-1]))){let j=i+1;while(j<n&&/[0-9a-fA-Fx._]/.test(line[j]))j++;out+='<span class="tok-num">'+escHtml(line.slice(i,j))+'</span>';i=j;continue;}if(/[A-Za-z_]/.test(c)){let j=i+1;while(j<n&&/[A-Za-z0-9_]/.test(line[j]))j++;const w=line.slice(i,j);if(KW.test(w)){KW.lastIndex=0;out+='<span class="tok-kw">'+escHtml(w)+'</span>';}else if(TY.test(w)){TY.lastIndex=0;out+='<span class="tok-ty">'+escHtml(w)+'</span>';}else if(line[j]==='('){out+='<span class="tok-fn">'+escHtml(w)+'</span>';}else{out+=escHtml(w);}i=j;continue;}out+=escHtml(c);i++;}return out;}document.querySelectorAll('pre code').forEach(el=>{const m=(el.className||'').match(/language-([a-z0-9_-]+)/i);const lang=m?m[1].toLowerCase():'kirana';if(lang==='text'||lang==='plain')return;const raw=el.textContent||'';el.innerHTML=raw.split('\n').map(l=>hiLine(l,lang)).join('\n');});const tocLinks=Array.from(document.querySelectorAll('nav.toc a[href^="#"]'));if(tocLinks.length){const targets=tocLinks.map(a=>document.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);const setActive=id=>tocLinks.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+id));const onScroll=()=>{let cur=targets[0]?targets[0].id:'';for(const el of targets){if(el.getBoundingClientRect().top<=100)cur=el.id;}if(cur)setActive(cur);};window.addEventListener('scroll',onScroll,{passive:true});onScroll();}document.querySelectorAll('.ko-hero-tile,.ko-open-tile').forEach(c=>{c.addEventListener('mousemove',e=>{const r=c.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;c.style.setProperty('--mx',x+'px');c.style.setProperty('--my',y+'px');if(c.classList.contains('ko-hero-tile')){const rx=((y/r.height)-.5)*-7,ry=((x/r.width)-.5)*7;c.style.transform='perspective(600px) rotateX('+rx.toFixed(1)+'deg) rotateY('+ry.toFixed(1)+'deg) translateY(-2px)';}});c.addEventListener('mouseleave',()=>{c.style.transform='';});});document.querySelectorAll('.ko-rail').forEach(b=>{const slides=Array.from(b.querySelectorAll('.ko-rail-tile'));const dots=Array.from(b.querySelectorAll('.ko-rail-dot'));if(slides.length<2)return;const order=[];slides.forEach((s,i)=>{const w=Math.max(1,parseInt(s.getAttribute('data-kp-weight')||'1',10));for(let k=0;k<w;k++)order.push(i);});for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=order[i];order[i]=order[j];order[j]=t;}let pos=0,paused=false;const showIdx=idx=>{slides.forEach((s,i)=>s.classList.toggle('active',i===idx));dots.forEach((d,i)=>d.classList.toggle('active',i===idx));};showIdx(order[0]);dots.forEach(d=>d.addEventListener('click',()=>{const target=parseInt(d.getAttribute('data-kp-go')||'0',10);const p=order.indexOf(target);if(p>=0)pos=p;showIdx(target);}));b.addEventListener('mouseenter',()=>{paused=true;});b.addEventListener('mouseleave',()=>{paused=false;});setInterval(()=>{if(paused)return;const prev=order[pos];let tries=0;do{pos=(pos+1)%order.length;tries++;}while(order[pos]===prev&&tries<order.length);showIdx(order[pos]);},parseInt(b.getAttribute('data-kp-rot')||'6000',10));});document.querySelectorAll('[data-kp-shuffle="tier"]').forEach(g=>{const kids=Array.from(g.children);const fixed=kids.filter(el=>el.getAttribute('data-kp-pin')==='end');const pool=kids.filter(el=>el.getAttribute('data-kp-pin')!=='end');if(pool.length<2)return;for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));const t=pool[i];pool[i]=pool[j];pool[j]=t;}pool.concat(fixed).forEach(el=>g.appendChild(el));});(function(){const sb=document.querySelector('aside.sidebar');if(!sb)return;const K='kd_sidebar_scroll';const saved=sessionStorage.getItem(K);if(saved!==null){sb.scrollTop=parseInt(saved,10)||0;}const act=sb.querySelector('a.active');if(act){const sr=sb.getBoundingClientRect();const ar=act.getBoundingClientRect();if(ar.top<sr.top||ar.bottom>sr.bottom){act.scrollIntoView({block:'center',behavior:'instant'});}}const save=()=>sessionStorage.setItem(K,String(sb.scrollTop));sb.addEventListener('scroll',save,{passive:true});sb.querySelectorAll('a').forEach(a=>a.addEventListener('click',save));})();})();</script></body></html>

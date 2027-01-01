@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url><loc>https://rvanveshana.github.io/kiranaimg/latest/</loc><priority>1.0</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/raw-and-exif-engine/</loc><priority>0.8</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/architecture/</loc><priority>0.8</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/analysis-hashing-and-ai-tensors/</loc><priority>0.8</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/studio-color-gallery/</loc><priority>0.8</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/batch-pipelines-and-performance/</loc><priority>0.8</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/use-cases-and-advantages/</loc><priority>0.8</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/tutorials-01-load-inspect-and-thumbnail/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/tutorials-02-studio-color-grading/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/how-to-apply-cube-3d-luts/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/how-to-build-high-throughput-batch-pipelines/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/how-to-compute-phash-sharpness-and-tensors/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/how-to-extract-raw-previews-and-exif/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/topics-architecture-and-native-core/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/topics-linear-color-science-and-luts/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/topics-raw-container-formats/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/reference-color-grading-parameters/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/reference-exif-and-analysis-fields/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/reference-image-context-api/</loc><priority>0.8</priority></url>
 <url><loc>https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg-loader/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg/</loc><priority>0.8</priority></url>
 </urlset>

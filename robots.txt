@@ -1,4 +1,4 @@
 User-agent: *
-Allow: /latest/
-Disallow: /v*/
+Allow: /kiranaimg/latest/
+Disallow: /kiranaimg/v*/
 Sitemap: https://rvanveshana.github.io/kiranaimg/sitemap.xml
