@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url><loc>https://rvanveshana.github.io/kiranaimg/latest/</loc><priority>1.0</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/architecture/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/analysis-hashing-and-ai-tensors/</loc><priority>0.8</priority></url>
 <url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/raw-and-exif-engine/</loc><priority>0.8</priority></url>
 <url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/batch-pipelines-and-performance/</loc><priority>0.8</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/analysis-hashing-and-ai-tensors/</loc><priority>0.8</priority></url>
-<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/use-cases-and-advantages/</loc><priority>0.8</priority></url>
 <url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/studio-color-gallery/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/use-cases-and-advantages/</loc><priority>0.8</priority></url>
+<url><loc>https://rvanveshana.github.io/kiranaimg/latest/guides/architecture/</loc><priority>0.8</priority></url>
 <url><loc>https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg/</loc><priority>0.8</priority></url>
 <url><loc>https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg-loader/</loc><priority>0.8</priority></url>
 </urlset>
