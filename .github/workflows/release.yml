@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   package:
-    name: Build & Package (${{ matrix.target }})
+    name: Build, Test & Package (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -30,16 +30,18 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.17.1
-      - name: Build Native Core & Package Kirana Library
+      - name: Build & Test Native Core and Package Kirana Library
         shell: bash
         run: |
           set -euo pipefail
-          zig build -Doptimize=ReleaseSafe
-          mkdir -p dist/pkg
+          zig build -Doptimize=ReleaseSafe -Dcpu=baseline
+          zig build test -Dcpu=baseline
+          mkdir -p dist/pkg/include
           cp -r lib dist/pkg/
+          cp include/kiranaimg.h dist/pkg/include/kiranaimg.h
           cp -r zig-out/lib/* dist/pkg/ 2>/dev/null || true
           cp -r zig-out/bin/* dist/pkg/ 2>/dev/null || true
-          cp README.md kirana.json dist/pkg/ 2>/dev/null || true
+          cp README.md LICENSE kirana.json dist/pkg/
           if [ "${{ matrix.os }}" = "windows-latest" ]; then
             pwsh -NoProfile -Command "Compress-Archive -Path dist/pkg/* -DestinationPath dist/kiranaimg-${{ matrix.target }}.zip -Force"
           else
@@ -51,12 +53,12 @@ jobs:
           path: |
             dist/kiranaimg-*.tar.gz
             dist/kiranaimg-*.zip
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   publish:
     needs: [package]
     runs-on: ubuntu-latest
-    if: always() && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+    if: success() && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,7 +69,7 @@ jobs:
           merge-multiple: true
       - name: Generate SHA256SUMS.txt
         working-directory: artifacts
-        run: sha256sum * > SHA256SUMS.txt || true
+        run: sha256sum * > SHA256SUMS.txt
       - name: Generate Dynamic Release Notes
         env:
           INPUT_TAG: ${{ inputs.tag }}

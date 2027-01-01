@@ -1,46 +1,33 @@
 # kirana: language=en
-## kiranaimg.loader — Cross-OS native kiranaimg shared library discovery.
+## kiranaimg.loader — Cross-OS native kiranaimg shared library loader.
 ##
-## Probes an explicit override path, the `KIRANAIMG_LIB` environment variable,
-## and standard Windows (`.dll`), Linux (`.so`), and macOS (`.dylib`) locations
-## (runtime-cached by `kirana.ffi`).
+## Delegates shared-library discovery (`.dll`, `lib*.so`, `lib*.dylib`, executable dir,
+## `KIRANA_LIB_DIRS`, `dist/lib`, `zig-out/bin`, `zig-out/lib`, and sibling package paths)
+## to `kirana.ffi.open("kiranaimg")`, while honoring an explicit path or `KIRANAIMG_LIB`.
 
 from kirana.ffi import open as ffi_open
+from kirana.path import env_get
 
-## Discovers and opens the native `kiranaimg` shared library via `kirana.ffi.open`.
-## Checks `explicit_path`, the `KIRANAIMG_LIB` environment variable, and common relative build/dist paths.
+## Opens the native `kiranaimg` shared library via `kirana.ffi.open`.
+## Checks `explicit_path`, then `KIRANAIMG_LIB`, then `kirana.ffi.open("kiranaimg")` auto-discovery.
 ## @param explicit_path: Optional explicit filesystem path to the native kiranaimg library (auto-discovered when empty).
 ## @returns Non-negative FFI library handle returned by `kirana.ffi.open`.
-## @raises RuntimeError: If none of the candidate library paths can be loaded.
+## @raises RuntimeError: If the native library cannot be loaded from any candidate path.
 def load_native(explicit_path: str = "") -> int:
     candidates = []
     if explicit_path != "":
         candidates.append(explicit_path)
-    env_p = __kirana_env("KIRANAIMG_LIB")
+    env_p = env_get("KIRANAIMG_LIB")
     if env_p != none and str(env_p) != "":
         candidates.append(str(env_p))
-    candidates.append("kiranaimg.dll")
-    candidates.append("dist/lib/kiranaimg.dll")
-    candidates.append("dist/kiranaimg.dll")
-    candidates.append(".kirana/deps/kiranaimg.dll")
-    candidates.append("zig-out/bin/kiranaimg.dll")
-    candidates.append("../kiranaimg/dist/lib/kiranaimg.dll")
-    candidates.append("../kiranaimg/zig-out/bin/kiranaimg.dll")
-    candidates.append("../../kiranaimg/zig-out/bin/kiranaimg.dll")
-    candidates.append("bin/kiranaimg.dll")
-    candidates.append("libkiranaimg.so")
-    candidates.append("dist/lib/libkiranaimg.so")
-    candidates.append("zig-out/lib/libkiranaimg.so")
-    candidates.append("libkiranaimg.dylib")
-    candidates.append("dist/lib/libkiranaimg.dylib")
-    candidates.append("zig-out/lib/libkiranaimg.dylib")
+    candidates.append("kiranaimg")
 
     last_err = ""
-    for path in candidates:
+    for candidate in candidates:
         try:
-            lib = ffi_open(path)
+            lib = ffi_open(candidate)
             if lib >= 0:
                 return lib
         except err:
             last_err = str(err)
-    raise "KiranaIMG: could not load kiranaimg library (" + last_err + ")"
+    raise "KiranaIMG: could not load native library (" + last_err + ")"

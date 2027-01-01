@@ -1,25 +1,25 @@
 # Analysis, Perceptual Hashing, Histograms & Zero-Copy AI Tensors
 
-Beyond RAW decoding and studio color grading, **KiranaIMG** provides every computer-vision primitive a **KiranaLang** photo manager, content-moderation pipeline, or desktop creative tool needs—without pulling in OpenCV, NumPy, or Pillow:
+Beyond RAW decoding and studio color grading, **KiranaIMG** provides every computer-vision primitive a **KiranaLang** photo manager, content-moderation pipeline, or desktop creative tool needs — without pulling in OpenCV, NumPy, or Pillow:
 
-- **64-bit Perceptual Hashing**: `phash_hex()` (DCT) and `dhash_hex()` (gradient) for burst deduplication.
-- **Eye-ROI Tenengrad Focus Scoring**: `sharpness(x, y, w, h)` resistant to dark-portrait ISO grain.
-- **Automated Scene Metering**: `analyze_scene(iso_hint)` returning luminance, clipping, backlit score, WB gains, and auto-grade suggestions.
+- **Box-Averaged 64-Bit Perceptual Hashing**: `phash_hex()` (comptime DCT) and `dhash_hex()` (gradient) for aliasing-resistant burst deduplication, plus raw `kimg_phash64()` / `kimg_dhash64()` in the C ABI.
+- **65,535 px Eye-ROI Tenengrad Focus Scoring**: `sharpness(x, y, w, h)` resistant to dark-portrait ISO grain, working cleanly on both thumbnails and full 50 MP masters.
+- **Automated Scene Metering**: `analyze_scene(iso_hint)` returning luminance, clipping, backlit score, noise floor, WB gains, and auto-grade suggestions.
 - **1024-Bin RGBA+Luma Histograms**: `histogram_rgba()` for live waveform UI and color-signature clustering.
-- **Zero-Copy ONNX Vision Tensors**: `to_tensor_f32(target_size)` producing CLIP/ImageNet-normalized NCHW `f32` buffers.
+- **Zero-Copy Bilinear ONNX Vision Tensors**: `to_tensor_f32(target_size)` producing CLIP/ImageNet-normalized NCHW `f32` buffers.
 - **Zero-Copy UI Frame Exchange**: `copy_rgba()` and `set_rgba()` directly bridging `KiranaUI` viewports and `KiranaDB` caches.
 
 ---
 
 ## 1. Perceptual Hashing: `phash_hex()` vs `dhash_hex()`
 
-Both hashing methods return a **16-character lowercase hexadecimal string** representing an unsigned 64-bit fingerprint. Returning hex strings ensures 100% bit-exact portability between KiranaLang's 48-bit tagged VM integers and 64-bit Native AOT binaries.
+Both hashing methods return a **16-character lowercase hexadecimal string** representing an unsigned 64-bit fingerprint. Returning hex strings guarantees 100% bit-exact portability between KiranaLang's 48-bit tagged VM integers and 64-bit Native AOT binaries. (C, Python, and Rust callers can also read 64-bit integers directly via `kimg_phash64()` and `kimg_dhash64()`.)
 
 | Property | `phash_hex()` (DCT pHash64) | `dhash_hex()` (Gradient dHash64) |
 | :--- | :--- | :--- |
-| **Algorithm** | Downsamples to `32×32` luma → separable 2D DCT top-left `8×8` low-frequency block → compares 63 AC coefficients against their median (skipping DC) | Downsamples to `9×8` luma → sets each of 64 bits where `grid[y][x] > grid[y][x + 1]` |
-| **Speed** | ~0.15 ms | **< 0.05 ms** |
-| **Resilience** | High invariance to JPEG recompression, minor exposure/color grading, and aspect-preserving resizing | Very fast exact & near-exact burst matching; more sensitive to strong tonal shifts |
+| **Algorithm** | Box-averaged `32×32` luma → separable 2D DCT top-left `8×8` block via `comptime` `[8][32]f32` cosine table → compares 63 AC coefficients against their median (skipping DC) | Box-averaged `9×8` luma → sets each of 64 bits where `grid[y][x] > grid[y][x + 1]` |
+| **Speed** | **< 0.08 ms** (zero runtime `cosf` calls) | **< 0.04 ms** |
+| **Resilience** | High invariance to JPEG recompression, minor exposure/color grading, and aspect-preserving resizing | Very fast exact & near-exact burst matching without single-pixel aliasing |
 | **Best Use** | Deduplicating edited vs unedited shots, cross-format RAW+JPEG matching, burst clustering | Ultra-fast first-pass burst screening across 50,000+ frames |
 
 ### Burst Duplicate Detection with `KiranaVec`
@@ -69,24 +69,25 @@ KiranaIMG's `ctx.sharpness(x, y, w, h)` computes **contrast-normalized Tenengrad
 2. Applies a **noise-floor gate** ($G_x^2 + G_y^2 > 400.0$) that suppresses sensor ISO grain from inflating blur scores.
 3. Divides mean gradient magnitude by local ROI luminance contrast ($\max(\sigma_{\text{luma}}, 18.0)$) and normalizes cleanly into `[0.0, 1.0]`.
 
-### ROI Coordinate Packing & Limits
+### ROI Coordinate Range (`0..65535 px`)
 
 - Pass `ctx.sharpness()` (all zeros) to evaluate the **full frame**.
-- Pass `ctx.sharpness(x, y, w, h)` to evaluate a **face or eye bounding box** (for example, coordinates emitted by `scrfd_2_5g` or `face_landmarker` in `KiranaONNX`).
-- Internally, `(x, y, w, h)` are bit-packed into four 11-bit fields (`0..2047`), so keep decoded analysis images at `max_dim <= 2047` (e.g., `480`, `640`, or `960`).
+- Pass `ctx.sharpness(x, y, w, h)` to evaluate any **face, eye, or subject bounding box** up to `65535 × 65535` pixels — even on full-resolution 50 MP frames (`8192 × 5464`).
+- In KiranaLang, coordinates are dispatched via `kimg_set_roi` + `kimg_sharpness_roi(ctx, -1)` so coordinates up to `65535` never overflow 48-bit VM integers.
+- In C / Python / Rust, `kimg_sharpness_roi(ctx, packed)` accepts full 16-bit packing `(x << 48) | (y << 32) | (w << 16) | h` directly in a single call (or `0` for full frame).
 
 ```kirana
 ctx = create_image_context()
 try:
-    ctx.decode("bride_portrait.NEF", 960)
+    ctx.decode("bride_portrait.NEF", 0)
     w = ctx.width()
     h = ctx.height()
 
     full_sharp = ctx.sharpness()
     # Center-subject 2/3 box (fast portrait heuristic without face detector)
     center_sharp = ctx.sharpness(w // 6, h // 6, (w * 2) // 3, (h * 2) // 3)
-    # Tight eye ROI from an ONNX face detector
-    eye_sharp = ctx.sharpness(380, 190, 140, 65)
+    # Full-resolution eye ROI (works cleanly above 2048px, up to 65535px!)
+    eye_sharp = ctx.sharpness(2480, 1190, 420, 195)
 
     print("Full:", full_sharp, "| Center:", center_sharp, "| Eye ROI:", eye_sharp)
     if eye_sharp >= 0.65:
@@ -123,7 +124,7 @@ finally:
 ```kirana
 from kiranaimg import create_image_context
 
-def auto_grade_photo(in_path: str, out_path: str):
+def auto_grade_photo(in_path: str, out_path: str) -> dict:
     ctx = create_image_context()
     try:
         meta = ctx.probe_exif(in_path)
@@ -141,6 +142,7 @@ def auto_grade_photo(in_path: str, out_path: str):
             "highlights": scene["suggested_highlights"],
             "temp": temp_shift,
             "contrast": 0.12,
+            "clarity": 0.12,
             "vibrance": 0.16,
             "skin_polish": 0.15 if scene["noise_floor"] < 0.45 else 0.0
         }
@@ -174,7 +176,6 @@ from kirana.buffers import alloc, get as buf_get, set as buf_set
 from kiranaimg import create_image_context
 
 # Build a compact 16-dim color signature vector from the 1024-bin histogram
-# (great fallback for KiranaVec clustering when ONNX Runtime is unavailable)
 def histogram_color_signature(hist_i32):
     vec = alloc("f32", 16)
     i = 0
@@ -202,7 +203,7 @@ finally:
 
 ---
 
-## 5. Zero-Copy ONNX Letterbox Tensors (`to_tensor_f32`)
+## 5. Zero-Copy Bilinear ONNX Letterbox Tensors (`to_tensor_f32`)
 
 `ctx.to_tensor_f32(target_size = 224)` converts the active RGBA surface directly into a contiguous `f32` `kirana.buffers` tensor ready for **[KiranaONNX](https://rvanveshana.github.io/kiranaonnx/)** without Python/NumPy copies:
 
@@ -210,7 +211,7 @@ finally:
   - Plane 0 (`0 .. S² - 1`): Red channel
   - Plane 1 (`S² .. 2S² - 1`): Green channel
   - Plane 2 (`2S² .. 3S² - 1`): Blue channel
-- **Aspect-Preserving Letterboxing**: Scales the longest edge to `target_size`, centers the image, and pads unused borders with normalized **mid-gray (`0.5`)** so faces, people, and architecture are never squashed or distorted.
+- **Bilinear Aspect-Preserving Letterboxing**: Scales the longest edge to `target_size` using pixel-center-aligned **bilinear interpolation** (eliminating nearest-neighbor jagged edges that degrade vision embeddings), centers the image, and pads unused borders with normalized **mid-gray (`0.5`)**.
 - **CLIP / Vision Normalization**: Applies standard OpenAI CLIP channel statistics:
   - `mean = [0.48145466, 0.4578275, 0.40821073]`
   - `std  = [0.26862954, 0.26130258, 0.27577711]`
@@ -221,9 +222,11 @@ from kiranaimg import create_image_context
 from kiranaonnx import create_runtime
 
 img = create_image_context()
-img.decode("hampi_original.jpg", 640)
-tensor = img.to_tensor_f32(224)   # Contiguous f32[3 * 224 * 224] (602,112 bytes)
-img.close()
+try:
+    img.decode("hampi_original.jpg", 640)
+    tensor = img.to_tensor_f32(224)   # Contiguous f32[3 * 224 * 224] (602,112 bytes)
+finally:
+    img.close()
 
 rt = create_runtime()
 if rt.available():
@@ -255,4 +258,4 @@ def update_studio_viewport(viewport, photo_path: str, recipe: dict):
         ctx.close()
 ```
 
-You can also push procedurally generated or cached RGBA buffers *into* `KiranaIMG` using `ctx.set_rgba(width, height, rgba_buf)`—for instance, loading a cached `480px` RGBA thumbnail from **[KiranaDB](https://rvanveshana.github.io/kiranadb/)** `BlobCache`, applying a live studio look in memory, and uploading the result straight back into `KiranaUI` in under `3 ms`.
+You can also push procedurally generated or cached RGBA buffers *into* `KiranaIMG` using `ctx.set_rgba(width, height, rgba_buf)` — for instance, loading a cached `480 px` RGBA thumbnail from **[KiranaDB](https://rvanveshana.github.io/kiranadb/)** `BlobCache`, applying a live studio look in memory, and uploading the result straight back into `KiranaUI` in under `2 ms`.
