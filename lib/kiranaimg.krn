@@ -1,10 +1,15 @@
 # kirana: language=en
-## kiranaimg — Universal RAW/EXIF, Shrink-on-Load Decode, Perceptual Hashing & Linear-Light Studio Color Engine.
+## kiranaimg — Native RAW/EXIF, Shrink-on-Load Decode, Perceptual Hashing & Linear-Light Studio Color Engine.
 ##
-## Provides `ImageContext` for sub-millisecond JPEG/PNG/BMP and camera RAW (`CR3`, `CR2`, `NEF`, `ARW`,
-## `DNG`, `RAF`, `ORF`, `RW2`) metadata inspection, SIMD area-averaged shrink-on-load decoding,
-## perceptual hashing, ROI Tenengrad focus sharpness, bilinear ONNX tensor preparation, and
-## linear-light studio color grading with 33^3 tetrahedral 3D-LUTs and frequency-separation skin polish.
+## Provides `ImageContext` and `create_image_context()` backed by the zero-dependency
+## Zig imaging core (`kiranaimg.dll` / `libkiranaimg.so` / `libkiranaimg.dylib`).
+## Capabilities include bounded 256 KB EXIF and camera RAW (`CR3`, `CR2`, `NEF`,
+## `ARW`, `DNG`, `RAF`, `ORF`, `RW2`) metadata probing, SIMD area-averaged
+## shrink-on-load decoding with automatic EXIF orientation (`1..8`), box-averaged
+## `pHash64`/`dHash64` perceptual hashing, 65,535 px ROI Tenengrad focus scoring,
+## bilinear CLIP-normalized `NCHW f32` tensor export, 1024-bin RGB+Luma histograms,
+## linear-light studio color grading with local midtone clarity and frequency-separation
+## skin polish, built-in studio look presets, and 33x33x33 tetrahedral 3D-LUTs.
 
 from kirana.ffi import (
     ptr_is_null, ptr_release, call_cstr_0, call_ptr_0, call_void_ptr,
@@ -16,13 +21,72 @@ from kirana.buffers import alloc, bytes_alloc
 from kirana.json import encode as json_encode, decode as json_decode
 from kiranaimg.loader import load_native
 
-## Stateful native imaging session holding the active decoded RGBA8 surface and scratch buffers.
-## Reuse a single `ImageContext` per worker loop and call `close()` in a `finally` block
-## to keep memory flat and deterministic across large photo batches.
+## Stateful native imaging session holding one active RGBA8 surface and reusable scratch buffers.
+##
+## Each `ImageContext` owns its decoded pixel buffer, an internal UTF-8 JSON scratch
+## buffer for `probe_exif()` / `analyze_scene()` / hash hex output, a 256-byte error
+## buffer readable through `last_error()`, stored ROI coordinates, and a per-context
+## `std.Io.Threaded` file I/O backend.
+##
+## Reuse a single `ImageContext` across loops inside one worker and always release it
+## with `close()` inside a `finally` block. Calling any method after `close()` raises
+## a runtime error instead of touching freed native memory.
+##
+## @warning An `ImageContext` is not thread-safe for concurrent mutation. Allocate one
+##   independent `ImageContext` per worker task when parallelizing with `kirana.tasks`.
+## @see create_image_context
+## @example Standard single-photo lifecycle with deterministic cleanup
+## ```kirana
+## from kiranaimg import ImageContext
+##
+## ctx = ImageContext()
+## try:
+##     ctx.decode("hampi_original.jpg", 960)
+##     ctx.apply_look("warm_film", 85)
+##     ctx.save_jpg("hampi_warm.jpg", 92)
+## finally:
+##     ctx.close()
+## ```
+## @example Reusing one context across a batch loop
+## ```kirana
+## from kiranaimg import create_image_context
+##
+## ctx = create_image_context()
+## try:
+##     for name in ["shot_01.CR3", "shot_02.NEF", "shot_03.ARW"]:
+##         meta = ctx.probe_exif(name)
+##         ctx.decode(name, 360)
+##         ctx.save_jpg(name + ".thumb.jpg", 88)
+## finally:
+##     ctx.close()
+## ```
 class ImageContext:
-    ## Allocates a new native `ImageContext` handle.
-    ## @param lib_path: Optional explicit path to `kiranaimg.dll` / `libkiranaimg.so` / `libkiranaimg.dylib` (auto-discovered when empty).
-    ## @raises RuntimeError: If the native imaging context cannot be allocated.
+    ## Allocates a new native `ImageContext` handle backed by the KiranaIMG shared library.
+    ##
+    ## Loads the shared library through `kiranaimg.loader.load_native(lib_path)` and
+    ## invokes `kimg_ctx_create()`. The initial working surface is empty (`width() == 0`,
+    ## `height() == 0`) until `decode()` or `set_rgba()` succeeds.
+    ##
+    ## @param lib_path: Optional explicit filesystem path to `kiranaimg.dll`,
+    ##   `libkiranaimg.so`, or `libkiranaimg.dylib`. When `""`, uses `KIRANAIMG_LIB`
+    ##   and `kirana.ffi.open("kiranaimg")` auto-discovery.
+    ## @raises RuntimeError: If the native shared library cannot be loaded or
+    ##   `kimg_ctx_create()` returns a null pointer (for example, out of memory).
+    ## @example Default auto-discovery construction
+    ## ```kirana
+    ## from kiranaimg import ImageContext
+    ##
+    ## ctx = ImageContext()
+    ## print("Engine version:", ctx.version())
+    ## ctx.close()
+    ## ```
+    ## @example Pinning an explicit shared library binary
+    ## ```kirana
+    ## from kiranaimg import ImageContext
+    ##
+    ## ctx = ImageContext("dist/lib/kiranaimg.dll")
+    ## ctx.close()
+    ## ```
     def __init__(lib_path: str = ""):
         self.lib = load_native(lib_path)
         self.handle = call_ptr_0(self.lib, "kimg_ctx_create")
@@ -34,43 +98,146 @@ class ImageContext:
         if self.closed or ptr_is_null(self.handle):
             raise "KiranaIMG: ImageContext is closed"
 
-    ## Returns the semantic version string of the loaded native KiranaIMG engine.
-    ## @returns Version string such as `"0.1.0"`.
+    ## Returns the semantic version string compiled into the loaded native library.
+    ##
+    ## Calls `kimg_version()`, which reads a static constant from the native module
+    ## without mutating context state.
+    ##
+    ## @returns Semantic version string such as `"0.1.0"`.
+    ## @note Because `kimg_version()` does not dereference the context handle, this
+    ##   method remains callable even if no image has been decoded yet.
+    ## @example Checking native library version at startup
+    ## ```kirana
+    ## from kiranaimg import create_image_context
+    ##
+    ## ctx = create_image_context()
+    ## try:
+    ##     print("KiranaIMG native core:", ctx.version())
+    ## finally:
+    ##     ctx.close()
+    ## ```
+    ## @example Verifying minimum engine version in a pipeline script
+    ## ```kirana
+    ## ctx = create_image_context()
+    ## try:
+    ##     if ctx.version() != "0.1.0":
+    ##         print("Unexpected native library build:", ctx.version())
+    ## finally:
+    ##     ctx.close()
+    ## ```
     def version() -> str:
         return call_cstr_0(self.lib, "kimg_version")
 
     ## Returns the most recent diagnostic error message recorded on this context.
-    ## @returns Human-readable error string, or `""` if no error occurred.
+    ##
+    ## Native operations clear the 256-byte error buffer at the start of each call
+    ## and populate a concise ASCII diagnostic when an operation fails (for example,
+    ## `"failed to read file"`, `"decode failed"`, `"invalid recipe JSON"`, or
+    ## `"failed to save JPEG"`).
+    ##
+    ## @returns Diagnostic error string from the last native call, or `""` if the
+    ##   last operation succeeded.
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @example Inspecting failure reasons after an empty probe_exif() result
+    ## ```kirana
+    ## meta = ctx.probe_exif("missing_frame.CR3")
+    ## if not meta.contains("format"):
+    ##     print("Probe error:", ctx.last_error())
+    ## ```
+    ## @example Logging save failures without aborting a batch loop
+    ## ```kirana
+    ## if ctx.save_jpg("readonly_dir/out.jpg", 94) != 0:
+    ##     print("Export skipped:", ctx.last_error())
+    ## ```
     def last_error() -> str:
         self._require_open()
         return call_ptr_cstr_ret(self.lib, "kimg_ctx_last_error", self.handle)
 
-    ## Inspects EXIF and RAW camera metadata using bounded header reads without decoding full pixels.
-    ## Supports JPEG, PNG, CR3, CR2, NEF, ARW, DNG, RAF, ORF, and RW2 files, including UTF-8 paths on Windows.
-    ## @param path: Path to the source image or camera RAW file.
-    ## @returns Dictionary containing `format`, `make`, `model`, `datetime`, `subsec`, `orientation`, `iso`, `fnumber`, `exposure_s`, `focal_mm`, `width`, `height`, `preview_offset`, and `preview_len`; returns `{}` if the file cannot be read.
+    ## Inspects EXIF and RAW container metadata without decoding image pixels.
+    ##
+    ## Reads at most the first 256 KB of `path` using UTF-8-aware OS file I/O
+    ## (`CreateFileW` on Windows, `openat` on POSIX). JPEG and PNG files resolve from
+    ## that header read alone; Fujifilm `.RAF` files perform one 64 KB positional read
+    ## at the embedded JPEG offset; TIFF/CR3 RAW files fall back to a full-file scan
+    ## (capped at 512 MB) only when EXIF or embedded preview metadata sits beyond 256 KB.
+    ##
+    ## Before probing, the context's internal JSON scratch buffer is cleared so a failed
+    ## read on a missing or corrupt path never returns stale EXIF from an earlier file.
+    ## Legacy Latin-1 EXIF strings are transcoded to valid UTF-8.
+    ##
+    ## @param path: Filesystem path to a JPEG, PNG, BMP, or camera RAW file (`CR3`,
+    ##   `CR2`, `NEF`, `ARW`, `DNG`, `RAF`, `ORF`, `RW2`). UTF-8 paths are supported
+    ##   on Windows, Linux, and macOS.
+    ## @returns Dictionary with 14 keys on success: `format`, `make`, `model`,
+    ##   `datetime`, `subsec`, `orientation` (`1..8`), `iso`, `fnumber`, `exposure_s`,
+    ##   `focal_mm`, `width`, `height`, `preview_offset`, and `preview_len`. Returns
+    ##   `{}` if the file cannot be opened, is empty, exceeds 512 MB, or cannot be read.
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
-    ## @example
+    ## @note Does not alter the active decoded RGBA8 surface in this context.
+    ## @see decode
+    ## @example Reading camera body, exposure settings, and sub-second timestamp
     ## ```kirana
-    ## meta = ctx.probe_exif("hampi_trip.CR3")
+    ## meta = ctx.probe_exif("shoot/hampi_0042.CR3")
     ## if meta.contains("format"):
-    ##     print(meta["model"], "ISO:", meta["iso"], "f/", meta["fnumber"], "Focal:", meta["focal_mm"])
+    ##     print(meta["make"], meta["model"], "ISO", meta["iso"])
+    ##     print("f/", meta["fnumber"], meta["exposure_s"], "s", meta["focal_mm"], "mm")
+    ##     print("Timestamp:", meta["datetime"], "." + meta["subsec"])
+    ## ```
+    ## @example Checking embedded preview bounds on a camera RAW file
+    ## ```kirana
+    ## meta = ctx.probe_exif("portrait.RAF")
+    ## if meta.contains("format") and meta["preview_len"] > 0:
+    ##     print("Embedded JPEG:", meta["preview_len"], "bytes @", meta["preview_offset"])
+    ## ```
+    ## @example Handling unreadable or missing paths safely
+    ## ```kirana
+    ## meta = ctx.probe_exif("does_not_exist.NEF")
+    ## if not meta.contains("format"):
+    ##     print("Skipped unreadable file:", ctx.last_error())
     ## ```
     def probe_exif(path: str) -> dict:
         self._require_open()
         return _probe_sync(self, path)
 
-    ## Decodes a JPEG, PNG, BMP, or camera RAW embedded preview into the context's RGBA8 surface with automatic EXIF orientation (`1..8`).
-    ## Pass `max_dim` (e.g., `360`, `480`, or `960`) to shrink on load and avoid full-resolution memory spikes.
-    ## @param path: Path to the image file (UTF-8 supported across Windows, Linux, and macOS).
-    ## @param max_dim: Maximum output width or height in pixels (`0` decodes full native resolution, max `65536`).
+    ## Decodes a raster image or camera RAW embedded preview into the context's RGBA8 surface.
+    ##
+    ## For JPEG, PNG, and BMP inputs, decodes the image directly via `stb_image` into
+    ## 4-channel packed `RGBA8`. For camera RAW containers (`CR3`, `CR2`, `NEF`, `ARW`,
+    ## `DNG`, `RAF`, `ORF`, `RW2`), locates and decodes the largest embedded JPEG preview
+    ## (it does not demosaic raw Bayer sensor planes).
+    ##
+    ## When `max_dim > 0` and either source dimension exceeds `max_dim`, performs SIMD
+    ## `@Vector(4, u32)` area-averaged shrink-on-load downsampling before applying EXIF
+    ## orientation (`1..8`), keeping peak memory low and normalizing portrait rotations
+    ## automatically. Replaces any previously loaded surface on success.
+    ##
+    ## @param path: Path to the source image or camera RAW file (UTF-8 supported across
+    ##   Windows, Linux, and macOS; file size limited to 512 MB).
+    ## @param max_dim: Maximum output width or height in pixels (`0` decodes full native
+    ##   preview/image resolution; positive values are clamped to `65536`).
     ## @returns Decoded RGBA8 byte length (`width() * height() * 4`) on success.
-    ## @raises RuntimeError: If this `ImageContext` is closed or the file cannot be read or decoded.
-    ## @example
+    ## @raises RuntimeError: If this `ImageContext` is closed, the file cannot be read,
+    ##   exceeds 512 MB, has dimensions outside `1..65536`, or cannot be decoded.
+    ## @note Always pass `max_dim` such as `360` (grid thumbnails), `480` (culling), or
+    ##   `960`/`1280` (loupe preview) unless exporting a full-resolution master (`0`).
+    ## @see probe_exif
+    ## @example Shrink-on-load loupe decode for fast inspection
     ## ```kirana
     ## nbytes = ctx.decode("hampi_original.jpg", 960)
-    ## print(ctx.width(), "x", ctx.height(), "bytes:", nbytes)
+    ## print(ctx.width(), "x", ctx.height(), "RGBA bytes:", nbytes)
+    ## ```
+    ## @example Full-resolution decode for final studio export
+    ## ```kirana
+    ## ctx.decode("portrait.CR3", 0)
+    ## ctx.apply_look("editorial_clean", 80)
+    ## ctx.save_jpg("portrait_master.jpg", 94)
+    ## ```
+    ## @example Recovering from a corrupt or truncated file inside a batch loop
+    ## ```kirana
+    ## try:
+    ##     ctx.decode("corrupt_card.ARW", 480)
+    ## except err:
+    ##     print("Decode failed:", ctx.last_error(), "|", err)
     ## ```
     def decode(path: str, max_dim: int = 0) -> int:
         self._require_open()
@@ -79,12 +246,41 @@ class ImageContext:
             raise "KiranaIMG decode failed for " + path + ": " + self.last_error()
         return rc
 
-    ## Loads raw packed 8-bit `RGBA` pixels directly from a `kirana.buffers` byte buffer into this context.
-    ## @param width: Image width in pixels (`1..65536`).
-    ## @param height: Image height in pixels (`1..65536`).
-    ## @param rgba_buf: Contiguous `u8` buffer of exact byte length `width * height * 4`.
-    ## @returns Loaded byte length (`width * height * 4`) on success, or a negative error code on mismatch.
-    ## @raises RuntimeError: If this `ImageContext` is closed or dimensions are invalid.
+    ## Loads raw packed 8-bit `RGBA` pixels from a `kirana.buffers` byte buffer into this context.
+    ##
+    ## First allocates or resizes the context's internal surface via `kimg_set_dims()`
+    ## and then copies `rgba_buf` into it via `kimg_load_rgba()`. Useful for feeding
+    ## synthetic test images, GPU readbacks, or cached `KiranaDB` `BlobCache` frames
+    ## into the grading, hashing, or export pipeline without touching disk.
+    ##
+    ## @param width: Surface width in pixels (valid range `1..65536`).
+    ## @param height: Surface height in pixels (valid range `1..65536`).
+    ## @param rgba_buf: Contiguous `u8` buffer whose byte length must equal
+    ##   `width * height * 4` in row-major `[R, G, B, A]` order.
+    ## @returns Loaded byte length (`width * height * 4`) on success, `-1` if the buffer
+    ##   pointer is null, or `-2` if `rgba_buf` length does not match `width * height * 4`.
+    ## @raises RuntimeError: If this `ImageContext` is closed, `width`/`height` are
+    ##   outside `1..65536`, or native surface allocation fails.
+    ## @warning If `set_dims` succeeds and `rgba_buf` has a mismatched length, the surface
+    ##   dimensions are updated and `-2` is returned; check the return value before use.
+    ## @see copy_rgba
+    ## @example Loading a procedurally generated RGBA8 buffer
+    ## ```kirana
+    ## from kirana.buffers import bytes_alloc, set as buf_set
+    ##
+    ## rgba = bytes_alloc(4 * 4 * 4)
+    ## buf_set(rgba, 0, 255)
+    ## buf_set(rgba, 3, 255)
+    ## nbytes = ctx.set_rgba(4, 4, rgba)
+    ## print("Loaded:", nbytes, "dims:", ctx.width(), "x", ctx.height())
+    ## ```
+    ## @example Checking for buffer-size mismatches
+    ## ```kirana
+    ## small = bytes_alloc(16)
+    ## rc = ctx.set_rgba(64, 64, small)
+    ## if rc < 0:
+    ##     print("Size mismatch:", ctx.last_error())
+    ## ```
     def set_rgba(width: int, height: int, rgba_buf) -> int:
         self._require_open()
         rc = call_ptr_i64_i64(self.lib, "kimg_set_dims", self.handle, width, height)
@@ -92,23 +288,78 @@ class ImageContext:
             raise "KiranaIMG set_dims failed: " + self.last_error()
         return call_ptr_buf_i64(self.lib, "kimg_load_rgba", self.handle, rgba_buf)
 
-    ## Returns the current decoded image width in pixels.
-    ## @returns Width in pixels (`0` if nothing is decoded yet).
+    ## Returns the current decoded working surface width in pixels.
+    ##
+    ## Reflects the post-shrink-on-load and post-EXIF-orientation width (for example,
+    ## portrait EXIF orientations `5..8` swap width and height automatically during
+    ## `decode()`).
+    ##
+    ## @returns Active surface width in pixels, or `0` if no image has been loaded yet.
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @see height
+    ## @example Inspecting output dimensions after shrink-on-load
+    ## ```kirana
+    ## ctx.decode("hampi_original.jpg", 360)
+    ## print("Thumbnail size:", ctx.width(), "x", ctx.height())
+    ## ```
+    ## @example Guarding against an empty context before export
+    ## ```kirana
+    ## if ctx.width() > 0 and ctx.height() > 0:
+    ##     ctx.save_png("out.png")
+    ## ```
     def width() -> int:
         self._require_open()
         return call_ptr_i64(self.lib, "kimg_width", self.handle)
 
-    ## Returns the current decoded image height in pixels.
-    ## @returns Height in pixels (`0` if nothing is decoded yet).
+    ## Returns the current decoded working surface height in pixels.
+    ##
+    ## Reflects the post-shrink-on-load and post-EXIF-orientation height.
+    ##
+    ## @returns Active surface height in pixels, or `0` if no image has been loaded yet.
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @see width
+    ## @example Computing aspect ratio after auto-orientation
+    ## ```kirana
+    ## ctx.decode("portrait.CR3", 960)
+    ## ratio = float(ctx.width()) / float(ctx.height())
+    ## print("Oriented aspect ratio:", ratio)
+    ## ```
+    ## @example Checking whether a surface is portrait or landscape
+    ## ```kirana
+    ## ctx.decode("shot.NEF", 480)
+    ## is_portrait = ctx.height() > ctx.width()
+    ## print("Portrait:", is_portrait)
+    ## ```
     def height() -> int:
         self._require_open()
         return call_ptr_i64(self.lib, "kimg_height", self.handle)
 
-    ## Copies the active RGBA8 image pixels into a new `kirana.buffers` byte buffer ready for `KiranaUI` display.
-    ## @returns Contiguous `u8` RGBA buffer of size `width() * height() * 4`.
+    ## Copies the active RGBA8 working surface into a new `kirana.buffers` byte buffer.
+    ##
+    ## Allocates a contiguous `u8` buffer of exact size `width() * height() * 4` bytes
+    ## and copies row-major `[R, G, B, A]` pixels from native memory. Suitable for
+    ## direct GPU texture upload in `KiranaUI` or binary caching in `KiranaDB` without
+    ## re-encoding to PNG or JPEG.
+    ##
+    ## @returns Contiguous `u8` buffer of length `width() * height() * 4` (empty 0-byte
+    ##   buffer if no image is loaded).
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @see set_rgba
+    ## @example Uploading a live graded frame directly to a viewport
+    ## ```kirana
+    ## ctx.decode("hampi_original.jpg", 960)
+    ## ctx.apply_recipe({"exposure": 0.35, "vibrance": 0.25})
+    ## rgba = ctx.copy_rgba()
+    ## print("Copied pixels for", ctx.width(), "x", ctx.height())
+    ## ```
+    ## @example Reading a specific pixel's RGBA channels
+    ## ```kirana
+    ## from kirana.buffers import get as buf_get
+    ##
+    ## ctx.decode("hampi_original.jpg", 64)
+    ## rgba = ctx.copy_rgba()
+    ## print("Top-left RGBA:", buf_get(rgba, 0), buf_get(rgba, 1), buf_get(rgba, 2), buf_get(rgba, 3))
+    ## ```
     def copy_rgba():
         self._require_open()
         w = self.width()
@@ -117,13 +368,43 @@ class ImageContext:
         call_ptr_buf_i64(self.lib, "kimg_copy_rgba", self.handle, buf)
         return buf
 
-    ## Converts the current image into a bilinearly resampled, letterboxed, CLIP-normalized `NCHW f32` tensor for `KiranaONNX`.
-    ## @param target_size: Square spatial dimension (default `224` for CLIP / ResNet / ViT).
+    ## Converts the active surface into a bilinearly resampled, letterboxed, CLIP-normalized `NCHW f32` tensor.
+    ##
+    ## Allocates a contiguous `f32` buffer of `3 * target_size * target_size` elements
+    ## (`[1, 3, target_size, target_size]` planar layout: R plane, G plane, B plane).
+    ## Scales the longest side to `target_size` using pixel-center-aligned bilinear
+    ## interpolation, centers the image inside the square frame, pads any letterbox
+    ## bars with normalized mid-gray (`0.5`), and normalizes each channel with OpenAI
+    ## CLIP statistics:
+    ## - `mean = [0.48145466, 0.4578275, 0.40821073]`
+    ## - `std  = [0.26862954, 0.26130258, 0.27577711]`
+    ##
+    ## @param target_size: Output square spatial dimension in pixels (default `224` for
+    ##   CLIP, ResNet, and ViT models; valid range `1..65536`).
     ## @returns Contiguous `f32` buffer of length `3 * target_size * target_size`.
-    ## @raises RuntimeError: If this `ImageContext` is closed, empty, or `target_size` is invalid.
-    ## @example
+    ## @raises RuntimeError: If this `ImageContext` is closed, no image is loaded, or
+    ##   `target_size` is `<= 0` or `> 65536`.
+    ## @note Decode at `max_dim = 480` or `640` before calling `to_tensor_f32(224)` to
+    ##   avoid decoding full 50 MP RAW previews solely for neural inference.
+    ## @example Exporting a 224x224 CLIP tensor for KiranaONNX
     ## ```kirana
+    ## ctx.decode("hampi_original.jpg", 640)
     ## tensor = ctx.to_tensor_f32(224)
+    ## ```
+    ## @example Exporting a higher-resolution 384x384 vision tensor
+    ## ```kirana
+    ## ctx.decode("hampi_original.jpg", 640)
+    ## tensor_384 = ctx.to_tensor_f32(384)
+    ## ```
+    ## @example Handling an empty context safely
+    ## ```kirana
+    ## fresh = create_image_context()
+    ## try:
+    ##     _ = fresh.to_tensor_f32(224)
+    ## except err:
+    ##     print("Cannot export tensor before decode:", fresh.last_error())
+    ## finally:
+    ##     fresh.close()
     ## ```
     def to_tensor_f32(target_size: int = 224):
         self._require_open()
@@ -133,29 +414,109 @@ class ImageContext:
             raise "KiranaIMG to_tensor_f32 failed: " + self.last_error()
         return buf
 
-    ## Computes a 64-bit box-averaged DCT perceptual hash (`pHash64`) resistant to resizing and recompression.
-    ## Pair with `KiranaVec.hamming_hex()` to detect near-duplicate bursts.
-    ## @returns 16-character lowercase hexadecimal hash string.
+    ## Computes a 64-bit box-averaged DCT perceptual hash (`pHash64`) as lowercase hex.
+    ##
+    ## Downsamples the active surface into a `32x32` box-averaged Rec. 601 luminance
+    ## grid, runs a separable 2D DCT-II into the top-left `8x8` low-frequency block
+    ## using a compile-time cosine table, and sets bit `i` (`1..63`) when AC coefficient
+    ## `i` exceeds the median of the 63 AC coefficients (bit `0` / DC is always `0`).
+    ## Returns a 16-character lowercase hex string so all 64 bits remain exact on both
+    ## 48-bit tagged VM integers and 64-bit Native AOT builds.
+    ##
+    ## @returns 16-character lowercase hexadecimal string (returns `"0000000000000000"`
+    ##   if the surface is empty or smaller than `2x2` pixels).
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @see dhash_hex
+    ## @example Computing pHash64 for burst deduplication
+    ## ```kirana
+    ## ctx.decode("burst_001.CR3", 256)
+    ## ph = ctx.phash_hex()
+    ## print("pHash64:", ph)
+    ## ```
+    ## @example Comparing hashes across a RAW preview and recompressed JPEG
+    ## ```kirana
+    ## ctx.decode("hampi_original.jpg", 480)
+    ## h1 = ctx.phash_hex()
+    ## ctx.save_jpg("tmp_q75.jpg", 75)
+    ## ctx.decode("tmp_q75.jpg", 480)
+    ## h2 = ctx.phash_hex()
+    ## print("Original:", h1, "| Recompressed:", h2)
+    ## ```
     def phash_hex() -> str:
         self._require_open()
         return call_ptr_cstr_ret(self.lib, "kimg_phash_hex", self.handle)
 
-    ## Computes a fast 64-bit box-averaged horizontal gradient difference hash (`dHash64`).
-    ## @returns 16-character lowercase hexadecimal hash string.
+    ## Computes a 64-bit box-averaged horizontal gradient difference hash (`dHash64`) as hex.
+    ##
+    ## Downsamples the active surface into a `9x8` box-averaged Rec. 601 luminance grid
+    ## and compares adjacent horizontal cells (`grid[y][x] > grid[y][x + 1]`) to emit
+    ## 64 bits. Faster than `phash_hex()` for first-pass near-identical burst screening
+    ## while still avoiding single-pixel nearest-neighbor aliasing.
+    ##
+    ## @returns 16-character lowercase hexadecimal string (returns `"0000000000000000"`
+    ##   if the surface is empty or smaller than `2x2` pixels).
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @see phash_hex
+    ## @example Fast burst fingerprint alongside pHash64
+    ## ```kirana
+    ## ctx.decode("hampi_original.jpg", 256)
+    ## print("dHash:", ctx.dhash_hex(), "| pHash:", ctx.phash_hex())
+    ## ```
+    ## @example Checking an empty context returns the zero fingerprint
+    ## ```kirana
+    ## fresh = create_image_context()
+    ## try:
+    ##     print("Empty dHash:", fresh.dhash_hex())
+    ## finally:
+    ##     fresh.close()
+    ## ```
     def dhash_hex() -> str:
         self._require_open()
         return call_ptr_cstr_ret(self.lib, "kimg_dhash_hex", self.handle)
 
-    ## Scores focus sharpness using contrast-normalized Tenengrad (Sobel gradient energy) across the full frame or an ROI.
-    ## Supports coordinates up to `65535px` on both VM and Native AOT runtimes.
-    ## @param x: Region-of-interest left coordinate (`0..65535`; leave all zeros for full image).
-    ## @param y: Region-of-interest top coordinate (`0..65535`).
-    ## @param w: Region-of-interest width (`0` for full image).
-    ## @param h: Region-of-interest height (`0` for full image).
-    ## @returns Normalized sharpness score in `[0.0, 1.0]` (higher values indicate sharper focus).
+    ## Scores optical focus sharpness using contrast-normalized Tenengrad (Sobel gradient energy).
+    ##
+    ## Evaluates `3x3` Sobel horizontal and vertical luminance gradients inside either
+    ## the full image (when `w <= 0` or `h <= 0`) or the specified ROI rectangle
+    ## `(x, y, w, h)`. Gradients with squared magnitude `<= 400.0` are gated out to
+    ## suppress high-ISO sensor grain; the remaining mean gradient magnitude is divided
+    ## by `max(roi_luma_stddev, 18.0)` and scaled by `1 / 6.5` into `[0.0, 1.0]`.
+    ##
+    ## Coordinates are clamped to `0..65535` and sent via `kimg_set_roi()` followed by
+    ## `kimg_sharpness_roi(handle, -1)` so large ROIs (beyond 2048 px) remain bit-exact
+    ## on both 48-bit VM integers and 64-bit AOT targets.
+    ##
+    ## @param x: Region-of-interest left coordinate in pixels (`0..65535`, clamped).
+    ## @param y: Region-of-interest top coordinate in pixels (`0..65535`, clamped).
+    ## @param w: Region-of-interest width in pixels (`<= 0` evaluates the full frame;
+    ##   positive values clamped to `65535`).
+    ## @param h: Region-of-interest height in pixels (`<= 0` evaluates the full frame;
+    ##   positive values clamped to `65535`).
+    ## @returns Normalized focus sharpness score in `[0.0, 1.0]` (`0.0` if the surface
+    ##   is smaller than `4x4` pixels or empty). Higher values indicate sharper edges.
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @note On shallow-depth-of-field portraits, pass the detected face or eye bounding
+    ##   box instead of scoring the full bokeh-heavy frame.
+    ## @example Full-frame sharpness scoring with default arguments
+    ## ```kirana
+    ## ctx.decode("hampi_original.jpg", 960)
+    ## print("Full-frame sharpness:", ctx.sharpness())
+    ## ```
+    ## @example Scoring a center-subject ROI for portrait culling
+    ## ```kirana
+    ## ctx.decode("portrait.NEF", 960)
+    ## w = ctx.width()
+    ## h = ctx.height()
+    ## score = ctx.sharpness(w // 6, h // 6, (w * 2) // 3, (h * 2) // 3)
+    ## print("Subject sharpness:", score)
+    ## ```
+    ## @example High-resolution eye ROI above 2048 px
+    ## ```kirana
+    ## ctx.decode("portrait.CR3", 0)
+    ## eye_score = ctx.sharpness(2480, 1190, 420, 195)
+    ## if eye_score >= 0.65:
+    ##     print("Tack-sharp keeper:", eye_score)
+    ## ```
     def sharpness(x: int = 0, y: int = 0, w: int = 0, h: int = 0) -> float:
         self._require_open()
         if w <= 0 or h <= 0:
@@ -169,73 +530,316 @@ class ImageContext:
         call_ptr_i64_i64(self.lib, "kimg_set_roi", self.handle, packed_xy, packed_wh)
         return call_ptr_i64_f64_ret(self.lib, "kimg_sharpness_roi", self.handle, -1)
 
-    ## Analyzes luminance distribution, shadow/highlight clipping, backlit score, noise floor, and white-balance gains.
-    ## @param iso_hint: Camera ISO value from EXIF (`0` if unknown) for noise-floor estimation.
-    ## @returns Dictionary containing `mean_luma`, `shadow_clip_pct`, `highlight_clip_pct`, `backlit_score`, `noise_floor`, `wb_r_gain`, `wb_b_gain`, `suggested_ev`, `suggested_shadows`, and `suggested_highlights`.
+    ## Analyzes luminance, clipping, backlighting, noise floor, white balance, and auto-grade suggestions.
+    ##
+    ## Subsamples an approximately `128x128` grid across the active surface. Computes
+    ## Rec. 601 average luminance, shadow clipping (`luma < 0.04`), highlight clipping
+    ## (`luma > 0.96`), backlighting (`max(0, border_luma - center_luma)`), flat-area
+    ## pixel noise combined with `iso_hint`, 40%-damped gray-world red/blue white-balance
+    ## gains (`[0.80, 1.25]`), and conservative auto-grading targets (`suggested_ev`,
+    ## `suggested_shadows`, `suggested_highlights`).
+    ##
+    ## @param iso_hint: Camera ISO speed from `probe_exif()["iso"]` (default `0`). When
+    ##   `>= 1600`, adds up to `0.60` (`min(0.6, iso_hint / 12800.0)`) to `noise_floor`.
+    ## @returns Dictionary containing 10 float keys: `mean_luma`, `shadow_clip_pct`,
+    ##   `highlight_clip_pct`, `backlit_score`, `noise_floor`, `wb_r_gain`, `wb_b_gain`,
+    ##   `suggested_ev`, `suggested_shadows`, and `suggested_highlights`. Returns neutral
+    ##   defaults (`mean_luma = 0.5`, gains `1.0`, suggestions `0.0`) on an empty surface.
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @see apply_recipe
+    ## @example Feeding EXIF ISO into scene analysis and auto-grading
+    ## ```kirana
+    ## meta = ctx.probe_exif("hampi_original.jpg")
+    ## iso = meta["iso"] if meta.contains("iso") else 0
+    ## ctx.decode("hampi_original.jpg", 480)
+    ## scene = ctx.analyze_scene(iso)
+    ## ctx.apply_recipe({
+    ##     "exposure": scene["suggested_ev"],
+    ##     "shadows": scene["suggested_shadows"],
+    ##     "highlights": scene["suggested_highlights"]
+    ## })
+    ## ```
+    ## @example Detecting backlit or clipped exposures during photo culling
+    ## ```kirana
+    ## ctx.decode("sunset_portrait.CR3", 480)
+    ## s = ctx.analyze_scene(400)
+    ## if s["backlit_score"] > 0.14:
+    ##     print("Backlit subject; suggested shadow lift:", s["suggested_shadows"])
+    ## if s["highlight_clip_pct"] > 5.0:
+    ##     print("Blown highlights (%):", s["highlight_clip_pct"])
+    ## ```
     def analyze_scene(iso_hint: int = 0) -> dict:
         self._require_open()
         txt = call_ptr_i64_cstr_ret(self.lib, "kimg_analyze_scene_json", self.handle, iso_hint)
         return json_decode(txt)
 
-    ## Computes 256-bin histograms for Red, Green, Blue, and Luminance channels (`4 * 256 = 1024` bins).
-    ## @returns Contiguous `i32` buffer of length `1024`.
+    ## Computes 256-bin histograms for Red, Green, Blue, and Luminance (`1024` bins total).
+    ##
+    ## Returns a contiguous `i32` buffer of length `1024` (`4,096` bytes) laid out as:
+    ## - `0..255`: Red channel counts
+    ## - `256..511`: Green channel counts
+    ## - `512..767`: Blue channel counts
+    ## - `768..1023`: Fast integer Rec. 601 luminance `(77*R + 150*G + 29*B) >> 8`
+    ##
+    ## On large images, strides evenly across ~160,000 pixels (`step = max(1, total / 160000)`)
+    ## so histogram generation stays sub-millisecond regardless of resolution.
+    ##
+    ## @returns Contiguous `i32` buffer of length `1024` (all zeros if surface is empty).
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @example Inspecting shadow and highlight bin counts
+    ## ```kirana
+    ## from kirana.buffers import get as buf_get
+    ##
+    ## ctx.decode("hampi_original.jpg", 480)
+    ## hist = ctx.histogram_rgba()
+    ## deep_shadows = buf_get(hist, 768) + buf_get(hist, 769) + buf_get(hist, 770)
+    ## pure_whites = buf_get(hist, 1021) + buf_get(hist, 1022) + buf_get(hist, 1023)
+    ## print("Shadow bins:", deep_shadows, "| Highlight bins:", pure_whites)
+    ## ```
+    ## @example Checking channel clipping across R, G, and B separately
+    ## ```kirana
+    ## from kirana.buffers import get as buf_get
+    ##
+    ## ctx.decode("hampi_original.jpg", 480)
+    ## h = ctx.histogram_rgba()
+    ## print("Clipped 255 counts R/G/B:", buf_get(h, 255), buf_get(h, 511), buf_get(h, 767))
+    ## ```
     def histogram_rgba():
         self._require_open()
         buf = alloc("i32", 1024)
         call_ptr_buf_i64(self.lib, "kimg_histogram_u32", self.handle, buf)
         return buf
 
-    ## Applies a linear-light studio color grading recipe in place (with local midtone clarity and frequency-separation skin polish).
-    ## @param recipe: Dictionary with optional keys `exposure`, `contrast`, `highlights`, `shadows`, `temp` (alias `warmth`), `tint`, `vibrance`, `saturation`, `clarity`, `skin_polish`, and `strength`.
-    ## @returns `0` on success, or a negative error code if the JSON recipe is invalid.
+    ## Applies a linear-light studio color grading recipe in place on the active surface.
+    ##
+    ## Executes a deterministic 6-stage pipeline scaled by `strength` (`[0.0, 1.0]`, default
+    ## `1.0`): (1) comptime 256-entry IEC 61966-2-1 sRGB-to-linear LUT, (2) physical `2^EV`
+    ## exposure gain and `temp`/`tint` white balance, (3) quadratic filmic shadow/highlight
+    ## recovery plus soft highlight shoulder roll-off above `0.85` linear, (4) 4097-entry
+    ## interpolated linear-to-sRGB LUT with midpoint contrast and skin-protected vibrance
+    ## (`0.45x` on warm skin hues) plus saturation, (5) O(1)-per-pixel 7x7 separable box-blur
+    ## midtone `clarity` weighted by `4 * L * (1 - L)`, and (6) zero-smear 2-row scratch
+    ## frequency-separation `skin_polish` preserving 65% high-frequency micro-texture.
+    ##
+    ## Unknown dictionary keys are ignored, omitted keys default to `0.0` (or `1.0` for
+    ## `strength`), `"warmth"` is accepted as an alias for `"temp"`, and non-finite floats
+    ## fall back to their neutral defaults. Alpha values are preserved untouched.
+    ##
+    ## @param recipe: Dictionary with optional numeric keys: `exposure` (`-2.0..+2.0`,
+    ##   clamped to `[-4.0, +4.0]`), `contrast` (`-1.0..+1.0`), `highlights` (`-1.0..+1.0`),
+    ##   `shadows` (`-1.0..+1.0`), `temp` or alias `warmth` (`-1.0..+1.0`), `tint`
+    ##   (`-1.0..+1.0`), `vibrance` (`-1.0..+1.0`), `saturation` (`-1.0..+1.0`), `clarity`
+    ##   (`-1.0..+1.0`), `skin_polish` (`0.0..+1.0`), and `strength` (`0.0..1.0`).
+    ## @returns `0` on success, `-1` on null JSON, or `-2` if JSON parsing fails (for
+    ##   example, wrong value types such as a string for `exposure`).
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
-    ## @example
+    ## @note Modifies the active surface in place; re-decode the source image between
+    ##   independent grading previews to avoid stacking recipes unintentionally.
+    ## @see apply_look
+    ## @example Exposure lift, shadow recovery, and highlight roll-off
     ## ```kirana
-    ## ctx.apply_recipe({"exposure": 0.55, "shadows": 0.50, "highlights": -0.35, "temp": 0.20, "clarity": 0.25, "vibrance": 0.25})
+    ## ctx.decode("hampi_original.jpg", 960)
+    ## rc = ctx.apply_recipe({
+    ##     "exposure": 0.55,
+    ##     "shadows": 0.50,
+    ##     "highlights": -0.35,
+    ##     "contrast": 0.14,
+    ##     "clarity": 0.15
+    ## })
+    ## ```
+    ## @example Portrait polish using warmth alias and partial master strength
+    ## ```kirana
+    ## ctx.decode("portrait.CR3", 960)
+    ## ctx.apply_recipe({
+    ##     "warmth": 0.15,
+    ##     "vibrance": 0.18,
+    ##     "skin_polish": 0.35,
+    ##     "strength": 0.75
+    ## })
+    ## ```
+    ## @example Checking return code for malformed recipe types
+    ## ```kirana
+    ## rc = ctx.apply_recipe({"exposure": "not-a-number"})
+    ## if rc != 0:
+    ##     print("Invalid recipe:", ctx.last_error())
     ## ```
     def apply_recipe(recipe: dict) -> int:
         self._require_open()
         return call_ptr_cstr_i64(self.lib, "kimg_apply_recipe_json", self.handle, json_encode(recipe))
 
-    ## Applies a custom `33 x 33 x 33` RGB `f32` 3D lookup table via tetrahedral interpolation (R-fastest order).
-    ## @param lut_f32_buf: Contiguous `f32` buffer containing `33 * 33 * 33 * 3` floats (`431,244` bytes).
-    ## @returns `0` on success, or a negative error code on invalid buffer size.
+    ## Applies a `33 x 33 x 33` RGB `f32` 3D lookup table in place via tetrahedral interpolation.
+    ##
+    ## Evaluates each pixel's sRGB `[R, G, B]` triple against the 33-point lattice using
+    ## 6-tetrahedra simplex interpolation along the neutral gray diagonal `(0,0,0)->(1,1,1)`
+    ## to avoid trilinear hue banding. Expects **R-fastest** memory order matching `.cube`
+    ## files and AdaInt/SepLUT ONNX outputs: `index = ((b * 33 + g) * 33 + r) * 3`.
+    ## Output channels are clamped to `[0.0, 1.0]` and rounded to 8-bit sRGB; alpha is
+    ## preserved untouched.
+    ##
+    ## @param lut_f32_buf: Contiguous `f32` buffer holding at least `33 * 33 * 33 * 3`
+    ##   (`107,811`) floats (`431,244` bytes) in `[0.0, 1.0]` RGB range.
+    ## @returns `0` on success, `-1` if the buffer pointer is null, or `-2` if the buffer
+    ##   is smaller than `431,244` bytes.
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @note Allocate and fill the LUT buffer once, then reuse it across an entire photo
+    ##   batch. To adjust LUT opacity, blend the LUT entries toward the identity cube before
+    ##   calling `apply_lut3d()`.
+    ## @see apply_recipe
+    ## @example Building and applying an identity 33^3 LUT buffer
+    ## ```kirana
+    ## from kirana.buffers import alloc, set as buf_set
+    ##
+    ## dim = 33
+    ## lut = alloc("f32", dim * dim * dim * 3)
+    ## b = 0
+    ## while b < dim:
+    ##     g = 0
+    ##     while g < dim:
+    ##         r = 0
+    ##         while r < dim:
+    ##             o = ((b * dim + g) * dim + r) * 3
+    ##             buf_set(lut, o, float(r) / 32.0)
+    ##             buf_set(lut, o + 1, float(g) / 32.0)
+    ##             buf_set(lut, o + 2, float(b) / 32.0)
+    ##             r = r + 1
+    ##         g = g + 1
+    ##     b = b + 1
+    ## ctx.apply_lut3d(lut)
+    ## ```
+    ## @example Handling an undersized LUT buffer cleanly
+    ## ```kirana
+    ## from kirana.buffers import alloc
+    ##
+    ## bad_lut = alloc("f32", 100)
+    ## if ctx.apply_lut3d(bad_lut) != 0:
+    ##     print("LUT rejected:", ctx.last_error())
+    ## ```
     def apply_lut3d(lut_f32_buf) -> int:
         self._require_open()
         return call_ptr_buf_i64(self.lib, "kimg_apply_lut3d", self.handle, lut_f32_buf)
 
-    ## Applies a named built-in studio color grading look preset.
-    ## Supported presets: `"editorial_clean"`, `"warm_film"`, `"airy_bright"`, `"rich_moody"`, `"classic_bw"` (any other name applies a balanced universal enhance).
+    ## Applies a named built-in linear-light studio look preset in place.
+    ##
+    ## Maps `look_name` (case-insensitive) to a curated `Recipe` scaled by `strength_pct`
+    ## (clamped to `0..100` -> `0.0..1.0`) and runs the full `apply_recipe()` pipeline:
+    ## - `"editorial_clean"`: contrast `+0.18`, highlights `-0.22`, shadows `+0.18`,
+    ##   vibrance `+0.12`, clarity `+0.08`, skin_polish `0.25`.
+    ## - `"warm_film"`: exposure `+0.08`, contrast `+0.12`, temp `+0.22`, tint `+0.04`,
+    ##   shadows `+0.22`, vibrance `+0.15`.
+    ## - `"airy_bright"`: exposure `+0.25`, contrast `-0.06`, highlights `-0.30`,
+    ##   shadows `+0.42`, temp `+0.08`, vibrance `+0.08`.
+    ## - `"rich_moody"`: exposure `-0.10`, contrast `+0.28`, highlights `-0.18`,
+    ##   shadows `-0.12`, temp `-0.06`, vibrance `+0.20`, clarity `+0.14`.
+    ## - `"classic_bw"`: contrast `+0.30`, highlights `-0.15`, shadows `+0.15`,
+    ##   saturation `-1.00`, clarity `+0.18`.
+    ## - Any other string: balanced universal enhance (`exposure +0.05`, `contrast +0.10`,
+    ##   `highlights -0.15`, `shadows +0.20`, `vibrance +0.14`, `skin_polish 0.18`).
+    ##
     ## @param look_name: Case-insensitive preset identifier string.
-    ## @param strength_pct: Blend intensity from `0` to `100` (default `80`).
-    ## @returns `0` on success.
+    ## @param strength_pct: Blend intensity percentage (`0..100`, clamped; default `80`).
+    ##   A value of `0` leaves the image unchanged.
+    ## @returns `0` on success, or `-1` on null arguments.
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @see apply_recipe
+    ## @example Applying a golden-hour film look at 85% strength
+    ## ```kirana
+    ## ctx.decode("hampi_original.jpg", 960)
+    ## ctx.apply_look("warm_film", 85)
+    ## ctx.save_jpg("hampi_warm_film.jpg", 92)
+    ## ```
+    ## @example Generating monochrome contact-sheet previews
+    ## ```kirana
+    ## ctx.decode("hampi_original.jpg", 480)
+    ## ctx.apply_look("classic_bw", 100)
+    ## ctx.save_jpg("hampi_bw.jpg", 90)
+    ## ```
+    ## @example Comparing presets without stacking edits
+    ## ```kirana
+    ## for preset in ["editorial_clean", "airy_bright", "rich_moody"]:
+    ##     ctx.decode("hampi_original.jpg", 960)
+    ##     ctx.apply_look(preset, 80)
+    ##     ctx.save_jpg("preview_" + preset + ".jpg", 90)
+    ## ```
     def apply_look(look_name: str, strength_pct: int = 80) -> int:
         self._require_open()
         return call_ptr_i64_cstr_i64(self.lib, "kimg_apply_look", self.handle, strength_pct, look_name)
 
-    ## Encodes and writes the current working image as a lossless 4-channel RGBA PNG file (UTF-8 paths supported).
-    ## @param path: Destination `.png` file path.
-    ## @returns `0` on success, or `-1` on failure.
+    ## Encodes and writes the active working surface as a lossless 4-channel RGBA PNG file.
+    ##
+    ## Uses `stb_image_write` compiled with `STBIW_WINDOWS_UTF8` so non-ASCII paths work
+    ## consistently on Windows, Linux, and macOS. Fails cleanly with `-1` if the surface
+    ## is empty (`width() == 0` or `height() == 0`) or the destination path cannot be opened.
+    ##
+    ## @param path: Destination `.png` file path (parent directory must already exist).
+    ## @returns `0` on success, or `-1` on failure (check `last_error()` for details).
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @see save_jpg
+    ## @example Saving a lossless RGBA intermediate frame
+    ## ```kirana
+    ## ctx.decode("hampi_original.jpg", 960)
+    ## if ctx.save_png("hampi_lossless.png") != 0:
+    ##     print("PNG save failed:", ctx.last_error())
+    ## ```
+    ## @example Writing to a Unicode filename across platforms
+    ## ```kirana
+    ## rc = ctx.save_png("out/ಹಂಪಿ_ಚಿತ್ರ.png")
+    ## print("Saved PNG rc:", rc)
+    ## ```
     def save_png(path: str) -> int:
         self._require_open()
         return call_ptr_cstr_i64(self.lib, "kimg_save_png", self.handle, path)
 
-    ## Encodes and writes the current working image as a baseline JPEG file (UTF-8 paths supported).
-    ## @param path: Destination `.jpg` file path.
-    ## @param quality: JPEG quality from `1` to `100` (default `94`).
-    ## @returns `0` on success, or `-1` on failure.
+    ## Encodes and writes the active working surface as a baseline JPEG file.
+    ##
+    ## Uses `stb_image_write` compiled with `STBIW_WINDOWS_UTF8` for full UTF-8 path
+    ## support. The alpha channel is dropped during baseline JPEG encoding and `quality`
+    ## is clamped internally to `1..100`. Fails cleanly with `-1` if the surface is empty
+    ## or the destination path cannot be created.
+    ##
+    ## @param path: Destination `.jpg` file path (parent directory must already exist).
+    ## @param quality: JPEG encoder quality from `1` to `100` (clamped; default `94`).
+    ##   Use `85..88` for gallery thumbnails and `92..95` for studio client exports.
+    ## @returns `0` on success, or `-1` on failure (check `last_error()` for details).
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @see save_png
+    ## @example Exporting a studio-quality JPEG deliverable
+    ## ```kirana
+    ## ctx.decode("hampi_original.jpg", 0)
+    ## ctx.apply_look("editorial_clean", 80)
+    ## if ctx.save_jpg("hampi_master.jpg", 94) != 0:
+    ##     print("JPEG save failed:", ctx.last_error())
+    ## ```
+    ## @example Generating a compact 360 px gallery thumbnail
+    ## ```kirana
+    ## ctx.decode("hampi_original.jpg", 360)
+    ## ctx.save_jpg("hampi_thumb_360.jpg", 88)
+    ## ```
     def save_jpg(path: str, quality: int = 94) -> int:
         self._require_open()
         return call_ptr_i64_cstr_i64(self.lib, "kimg_save_jpg", self.handle, quality, path)
 
-    ## Deterministically frees the native imaging context and all working pixel buffers.
-    ## Safe to call multiple times; subsequent calls to context methods raise an error.
+    ## Deterministically frees the native imaging context and all owned pixel buffers.
+    ##
+    ## Calls `kimg_ctx_destroy()`, releases the FFI pointer handle, and marks this
+    ## context as closed. Calling `close()` more than once is safe (a no-op on subsequent
+    ## calls), while calling any other method after `close()` raises a runtime error to
+    ## prevent use-after-free bugs.
+    ##
+    ## @returns `none`.
+    ## @example Always closing in a finally block
+    ## ```kirana
+    ## ctx = create_image_context()
+    ## try:
+    ##     ctx.decode("hampi_original.jpg", 480)
+    ## finally:
+    ##     ctx.close()
+    ## ```
+    ## @example Idempotent double-close safety
+    ## ```kirana
+    ## ctx = create_image_context()
+    ## ctx.close()
+    ## ctx.close()  # Safe no-op
+    ## ```
     def close():
         if not self.closed:
             call_void_ptr(self.lib, "kimg_ctx_destroy", self.handle)
@@ -251,15 +855,39 @@ def _probe_sync(ctx: ImageContext, path: str) -> dict:
     txt = call_ptr_cstr_ret(ctx.lib, "kimg_probe_result", ctx.handle)
     return json_decode(txt)
 
-## Factory helper creating a ready-to-use `ImageContext`.
-## @param lib_path: Optional explicit native library path (leave empty for automatic discovery).
-## @returns Newly allocated `ImageContext` instance.
-## @example
+## Factory function that creates and returns a new `ImageContext`.
+##
+## Convenience wrapper around `ImageContext(lib_path)` for concise imports in scripts
+## and worker functions. Reuse the returned context across multiple files and call
+## `ctx.close()` in a `finally` block.
+##
+## @param lib_path: Optional explicit path to the native `kiranaimg` shared library
+##   (leave `""` for `KIRANAIMG_LIB` and `kirana.ffi.open("kiranaimg")` discovery).
+## @returns Newly allocated `ImageContext` ready for probing, decoding, analysis, and
+##   color grading.
+## @raises RuntimeError: If the native library cannot be loaded or context allocation
+##   fails.
+## @see ImageContext
+## @example Standard auto-discovered session
 ## ```kirana
 ## from kiranaimg import create_image_context
+##
 ## ctx = create_image_context()
-## ctx.decode("hampi_original.jpg", 960)
-## ctx.close()
+## try:
+##     ctx.decode("hampi_original.jpg", 960)
+##     print("Sharpness:", ctx.sharpness())
+## finally:
+##     ctx.close()
+## ```
+## @example Passing an explicit native binary path in a packaged app
+## ```kirana
+## from kiranaimg import create_image_context
+##
+## ctx = create_image_context("vendor/bin/kiranaimg.dll")
+## try:
+##     print("Loaded version:", ctx.version())
+## finally:
+##     ctx.close()
 ## ```
 def create_image_context(lib_path: str = "") -> ImageContext:
     return ImageContext(lib_path)

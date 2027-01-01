@@ -3,48 +3,42 @@
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-14b8a6.svg)](https://rvanveshana.github.io/kiranaimg/)
 [![Sponsor: RV Anveshana](https://img.shields.io/badge/sponsor-RV%20Anveshana-8b5cf6.svg)](https://rvanveshana.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Color: Linear Light + 33^3 LUT](https://img.shields.io/badge/Color-Linear%20Light%20%2B%2033%C2%B3%20LUT-f59e0b.svg)](docs/studio-color-gallery.md)
+[![Color: Linear Light + 33^3 LUT](https://img.shields.io/badge/Color-Linear%20Light%20%2B%2033%C2%B3%20LUT-f59e0b.svg)](docs/tutorials/02-studio-color-grading.md)
 [![Runtime: KiranaLang VM + AOT](https://img.shields.io/badge/KiranaLang-VM%20%2B%20Native%20AOT-10b981.svg)](https://rvanveshana.github.io/kiranalang/)
 
-**Author:** Ravikirana Byadarahalli · **Sponsor:** [RV Anveshana](https://rvanveshana.com) · **[Documentation & API Reference](https://rvanveshana.github.io/kiranaimg/)**
+**Author:** Ravikirana Byadarahalli · **Sponsor:** [RV Anveshana](https://rvanveshana.com) · **[Online Documentation & API Reference](https://rvanveshana.github.io/kiranaimg/)**
 
 ![KiranaIMG Linear-Light Studio Grading on Hampi Vittala Temple, Karnataka](docs/assets/hampi_exposure_shadows.jpg)
 
-**KiranaIMG** is a compact (~530 KB), zero-external-dependency native imaging engine built for **KiranaLang** and exposed through a compile-time-verified C ABI (`include/kiranaimg.h`) for C, Python (`ctypes`), and Rust. It unifies **bounded single-pass camera RAW/EXIF inspection**, **SIMD area-averaged shrink-on-load decoding**, **box-averaged perceptual hashing (`pHash64` / `dHash64`)**, **Eye-ROI Tenengrad focus sharpness up to 65,535 px**, **bilinear NCHW ONNX tensor preparation**, and a **LUT-accelerated linear-light Studio Color Grading + 33³ Tetrahedral 3D-LUT + Local Midtone Clarity + Frequency-Separation Skin Polish engine**.
+**KiranaIMG** is a compact (~530 KB), zero-external-dependency native imaging engine built for **KiranaLang** and exposed through a compile-time-verified C ABI (`include/kiranaimg.h`) for C, C++, Python (`ctypes`), and Rust. It combines **bounded 256 KB camera RAW/EXIF inspection** (`CR3`, `CR2`, `NEF`, `ARW`, `DNG`, `RAF`, `ORF`, `RW2`), **SIMD area-averaged shrink-on-load decoding** with automatic EXIF orientation (`1..8`), **box-averaged `pHash64` / `dHash64` perceptual hashing**, **65,535 px ROI Tenengrad focus scoring**, **bilinear CLIP-normalized NCHW ONNX tensor export**, and a **LUT-accelerated linear-light Studio Color Grading + 33³ tetrahedral 3D-LUT + midtone clarity + frequency-separation skin polish engine**.
 
 ---
 
-## Why KiranaIMG?
+## First steps
 
-| Capability | KiranaIMG | Pillow (PIL) | OpenCV | LibRaw + Pillow |
-| :--- | :---: | :---: | :---: | :---: |
-| **Single ~530 KB zero-dependency binary** | **Yes** | Multi-MB wheel | 60+ MB wheel | Multiple C++ libs |
-| **Bounded 256 KB EXIF + full-file RAW preview fallback (`CR3`/`CR2`/`NEF`/`ARW`/`DNG`/`RAF`/`ORF`/`RW2`)** | **Built-in (<0.2 ms)** | No RAW | No RAW | Separate pipeline |
-| **Full Unicode / UTF-8 file paths on Windows, Linux & macOS** | **Built-in (`CreateFileW` + `STBIW_WINDOWS_UTF8`)** | Partial | Locale-dependent | Platform-dependent |
-| **Box-averaged `pHash64` (comptime DCT) + `dHash64` + 65,535 px ROI Tenengrad sharpness** | **Built-in** | External lib | Manual | Manual |
-| **LUT-accelerated linear-light color grading, Clarity, 33³ Tetrahedral LUT & Skin Polish** | **Built-in** | 8-bit only | Manual | Manual |
-| **Zero-copy bilinear `f32` NCHW ONNX letterbox tensor export** | **Built-in** | NumPy copy | NumPy copy | NumPy copy |
+New to KiranaIMG? Build the native library and run your first inspection and grading scripts in minutes:
 
----
+- **Build, inspect EXIF, and generate thumbnails**: [Tutorial 1: Load, Inspect, and Generate Thumbnails](docs/tutorials/01-load-inspect-and-thumbnail.md)
+- **Grade photos in linear light with recipes and looks**: [Tutorial 2: Studio Color Grading](docs/tutorials/02-studio-color-grading.md)
+- **Quick build & test**:
 
-## Architecture Overview
+```powershell
+# Build ReleaseSafe native shared + static libraries (portable baseline CPU)
+zig build -Doptimize=ReleaseSafe -Dcpu=baseline
 
-```mermaid
-flowchart LR
-    File["RAW / JPEG / PNG / BMP<br/>(UTF-8 Paths)"] --> Parser["Bounded 256 KB RAW & EXIF Parser<br/>(Full-File Fallback, CR3 UUID Check)"]
-    Parser --> Meta["14-Field UTF-8 EXIF JSON<br/>(make, model, iso, fnumber, subsec...)"]
-    Parser --> Codec["Shrink-on-Load SIMD Decoder<br/>+ Auto EXIF Orientation (1..8)"]
-    Codec --> Vision["Analysis: Box pHash64/dHash64,<br/>65,535px ROI Sharpness, Histogram, Scene EV/WB"]
-    Codec --> Tensor["Bilinear Letterbox NCHW f32 Tensor<br/>-> KiranaONNX"]
-    Codec --> Studio["Linear-Light Color Studio:<br/>Comptime LUTs, Clarity, 33^3 LUT, Skin Polish"]
-    Studio --> Out["RGBA8 Buffer (KiranaUI)<br/>or UTF-8 JPEG / PNG Export"]
+# Run Zig core, parser, color science, and compile-time C-ABI verification tests
+zig build test -Dcpu=baseline
+
+# Run end-to-end KiranaLang test suite
+kirana test
+
+# Verify source file line-count budgets
+./tools/check_src_sizes.ps1
 ```
 
----
+### Quick Start (KiranaLang)
 
-## Quick Start (KiranaLang)
-
-`create_image_context()` automatically discovers the native `kiranaimg` shared library via `kirana.ffi.open("kiranaimg")` (or `KIRANAIMG_LIB` if set). Reuse one `ImageContext` across loops and always release it in a `finally` block:
+`create_image_context()` auto-discovers the native `kiranaimg` shared library via `kirana.ffi.open("kiranaimg")` (or `KIRANAIMG_LIB` when set). Reuse one `ImageContext` per worker loop and always release it in a `finally` block:
 
 ```kirana
 from kiranaimg import create_image_context
@@ -75,7 +69,7 @@ finally:
 
 ### Quick Start (C / C++ via `include/kiranaimg.h`)
 
-Every exported symbol in `src/c_api.zig` is compile-time verified against `include/kiranaimg.h`:
+All 27 exported functions in `src/c_api.zig` are verified 1:1 against `include/kiranaimg.h` at compile time during `zig build test`:
 
 ```c
 #include "kiranaimg.h"
@@ -85,8 +79,8 @@ int main(void) {
     void* ctx = kimg_ctx_create();
     if (!ctx) return 1;
 
-    printf("EXIF: %s\n", kimg_probe_json(ctx, "hampi_original.jpg"));
-    if (kimg_decode(ctx, 960, "hampi_original.jpg") > 0) {
+    printf("EXIF: %s\n", kimg_probe_json(ctx, "docs/assets/hampi_original.jpg"));
+    if (kimg_decode(ctx, 960, "docs/assets/hampi_original.jpg") > 0) {
         kimg_apply_look(ctx, 85, "warm_film");
         kimg_save_jpg(ctx, 94, "hampi_graded.jpg");
     }
@@ -98,37 +92,48 @@ int main(void) {
 
 ---
 
-## Documentation Guides
+## Documentation
 
-| Guide | Description |
-| :--- | :--- |
-| [Architecture & Color Science](docs/architecture.md) | Bounded RAW/EXIF parser, shrink-on-load math, comptime LUTs & DCT tables, clarity, tetrahedral 3D-LUTs, and compile-time C-ABI verification |
-| [RAW & EXIF Engine](docs/raw-and-exif-engine.md) | All 11+ camera formats, Canon CR3 UUID verification, marker-aware JPEG scanning, 14-field EXIF schema, auto-orientation, and folder auditing |
-| [Visual Studio Color Gallery](docs/studio-color-gallery.md) | Hampi Vittala Temple before/after visual gallery, linear-light math, all 11 recipe dials (`clarity`, `warmth` alias, `skin_polish`), 5 built-in looks, and 33³ LUTs |
-| [Analysis, Hashing & AI Tensors](docs/analysis-hashing-and-ai-tensors.md) | Box-averaged `pHash64`/`dHash64`, 65,535 px Eye-ROI Tenengrad sharpness, 10-field scene metering, 1024-bin histograms, and bilinear ONNX tensors |
-| [Batch Pipelines & Performance](docs/batch-pipelines-and-performance.md) | Deterministic `ImageContext` lifecycle, lock-free multi-core `kirana.tasks` ingestion, `kirana.ffi.open("kiranaimg")` discovery, and latency/RAM benchmarks |
-| [Use Cases & Advantages](docs/use-cases-and-advantages.md) | Photo culling apps, offline semantic search, automated studio grading, and C / Python (`ctypes`) / Rust integration |
-| [Complete API Reference](https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg/) | Generated KDoc reference for every `ImageContext` method, parameter, return type, and exception |
+KiranaIMG's documentation is organized into four sections depending on what you need.
 
----
+### Tutorials
 
-## Build & Test
+Hands-on walkthroughs building real scripts with the bundled Hampi Vittala Temple reference frames:
 
-Requires Zig `0.17.1+` and (for KiranaLang tests) the `kirana` toolchain:
+- [Tutorial 1: Load, Inspect, and Generate Thumbnails](docs/tutorials/01-load-inspect-and-thumbnail.md) — Build the native library, probe EXIF without decoding pixels, decode at `960 px`, and write crisp `360 px` shrink-on-load thumbnails.
+- [Tutorial 2: Studio Color Grading](docs/tutorials/02-studio-color-grading.md) — Step-by-step exposure, shadow/highlight recovery, golden-hour warmth, skin-safe vibrance, built-in looks, and automatic scene-metered grading.
 
-```powershell
-# Build ReleaseSafe native shared + static libraries (portable baseline CPU)
-zig build -Doptimize=ReleaseSafe -Dcpu=baseline
+### How-to guides
 
-# Run Zig core, parser, color science, and compile-time C-ABI verification tests
-zig build test
+Task-oriented recipes for production photo pipelines, LUTs, vision telemetry, and multi-core throughput:
 
-# Run end-to-end KiranaLang test suite (UTF-8 paths, large ROI, tensors, UAF guards)
-kirana test
+- [How to Extract RAW Previews and EXIF Metadata](docs/how-to/extract-raw-previews-and-exif.md) — Bounded 256 KB EXIF probing across `CR3`/`CR2`/`NEF`/`ARW`/`DNG`/`RAF`/`ORF`/`RW2`, sub-second burst sorting, recursive folder auditing, and auto-orientation.
+- [How to Apply .cube 3D-LUTs](docs/how-to/apply-cube-3d-luts.md) — Parse 33×33×33 `.cube` files into R-fastest `kirana.buffers`, blend LUT opacity cleanly, build procedural split-tone cubes, and chain primary recipes before LUTs.
+- [How to Compute Perceptual Hashes, Sharpness, and AI Tensors](docs/how-to/compute-phash-sharpness-and-tensors.md) — Deduplicate bursts with `pHash64`/`dHash64` + `KiranaVec`, score 65,535 px eye-ROI Tenengrad focus, inspect 1024-bin histograms, and export bilinear CLIP NCHW `f32` tensors for `KiranaONNX`.
+- [How to Build High-Throughput Batch Pipelines](docs/how-to/build-high-throughput-batch-pipelines.md) — Scale across CPU cores with `kirana.tasks`, reuse per-worker `ImageContext` handles safely, keep memory flat, and tune worker counts.
 
-# Verify source file line-count budgets
-./tools/check_src_sizes.ps1
-```
+### Topic guides
+
+Architecture, color math, and binary container internals:
+
+- [Architecture and Native Core](docs/topics/architecture-and-native-core.md) — Zig module layout, `ImgCtx` session state, zero-copy `kirana.buffers` exchange, safety guards, compile-time C-ABI verification, and C/Python integration.
+- [Linear Color Science and 3D-LUTs](docs/topics/linear-color-science-and-luts.md) — Comptime IEC 61966-2-1 transfer tables, quadratic shadow/highlight masks, soft highlight shoulder, $O(1)$ midtone clarity, zero-smear frequency-separation skin polish, and 6-tetrahedra LUT math.
+- [RAW Container Formats](docs/topics/raw-container-formats.md) — TIFF/IFD/SubIFD, Canon CR3 ISO-BMFF UUID verification, Fujifilm RAF positional EXIF reads, Olympus ORF, Panasonic RW2, and marker-aware full-file JPEG fallback scanning.
+
+### Reference
+
+Exact specifications for every API, parameter, EXIF key, metric, and C symbol:
+
+- [ImageContext API Reference](docs/reference/image-context-api.md) — Every method on `ImageContext`, `create_image_context`, `load_native`, diagnostic strings, and all 27 verified `kimg_*` C-ABI functions.
+- [Color Grading Parameters Reference](docs/reference/color-grading-parameters.md) — All 11 recipe dials (`exposure` through `strength` plus `"warmth"` alias), exact execution order, all 5 built-in look preset matrices, and 33³ LUT layout.
+- [EXIF and Analysis Fields Reference](docs/reference/exif-and-analysis-fields.md) — All 14 `probe_exif()` keys, EXIF orientation `1..8` table, 10 `analyze_scene()` fields, `pHash64`/`dHash64` bit layouts, Tenengrad sharpness formula, histogram bins, and CLIP tensor normalization.
+
+### API reference
+
+Full module-by-module KDoc reference is generated directly from KEP-002 `##` comments in `lib/` and published on the **[KiranaIMG Docs Site](https://rvanveshana.github.io/kiranaimg/latest/api/kiranaimg/)**:
+
+- `kiranaimg` — `ImageContext` (`__init__`, `version`, `last_error`, `probe_exif`, `decode`, `set_rgba`, `width`, `height`, `copy_rgba`, `to_tensor_f32`, `phash_hex`, `dhash_hex`, `sharpness`, `analyze_scene`, `histogram_rgba`, `apply_recipe`, `apply_lut3d`, `apply_look`, `save_png`, `save_jpg`, `close`) and `create_image_context`
+- `kiranaimg.loader` — Cross-OS shared library resolver (`load_native`)
 
 ---
 
@@ -149,4 +154,4 @@ kirana test
 
 ## Contributing
 
-Contributions of every kind — bug fixes, camera format tests, performance improvements, and documentation refinements — are warmly welcomed! See **[CONTRIBUTING.md](CONTRIBUTING.md)** to get started.
+Bug reports, camera format tests, performance improvements, and documentation refinements are welcome. See **[CONTRIBUTING.md](CONTRIBUTING.md)** to get started.
