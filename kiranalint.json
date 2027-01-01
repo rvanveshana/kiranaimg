@@ -1,0 +1,8 @@
+{
+  "maxLineLength": 120,
+  "maxFileLines": 1500,
+  "requireKdoc": false,
+  "strict": false,
+  "disabledRules": [],
+  "ignorePaths": [".git", ".kirana", "dist", "zig-out", ".zig-cache", "site", "_doc_verify", "node_modules"]
+}

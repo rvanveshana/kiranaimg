@@ -1,18 +1,60 @@
 # kirana: language=en
 ## kiranaimg.loader — Cross-OS native kiranaimg shared library loader.
 ##
-## Delegates shared-library discovery (`.dll`, `lib*.so`, `lib*.dylib`, executable dir,
-## `KIRANA_LIB_DIRS`, `dist/lib`, `zig-out/bin`, `zig-out/lib`, and sibling package paths)
-## to `kirana.ffi.open("kiranaimg")`, while honoring an explicit path or `KIRANAIMG_LIB`.
+## Resolves and loads the native `kiranaimg` shared library (`kiranaimg.dll`,
+## `libkiranaimg.so`, or `libkiranaimg.dylib`) through `kirana.ffi.open`.
+## Honors an explicit caller path first, then the `KIRANAIMG_LIB` environment
+## variable, and finally delegates platform-aware directory scanning to
+## `kirana.ffi.open("kiranaimg")`.
 
 from kirana.ffi import open as ffi_open
 from kirana.path import env_get
 
-## Opens the native `kiranaimg` shared library via `kirana.ffi.open`.
-## Checks `explicit_path`, then `KIRANAIMG_LIB`, then `kirana.ffi.open("kiranaimg")` auto-discovery.
-## @param explicit_path: Optional explicit filesystem path to the native kiranaimg library (auto-discovered when empty).
-## @returns Non-negative FFI library handle returned by `kirana.ffi.open`.
-## @raises RuntimeError: If the native library cannot be loaded from any candidate path.
+## Opens the native `kiranaimg` shared library and returns its FFI library handle.
+##
+## Candidate paths are tried in strict priority order:
+## 1. `explicit_path` when non-empty.
+## 2. The `KIRANAIMG_LIB` environment variable when set and non-empty.
+## 3. `"kiranaimg"`, which delegates cross-OS filename resolution (`.dll`, `.so`,
+##    `.dylib`) and search paths (executable directory, `KIRANA_LIB_DIRS`,
+##    `dist/lib`, `zig-out/bin`, `zig-out/lib`, and sibling package directories)
+##    to `kirana.ffi.open`.
+##
+## If an earlier candidate fails to open, loading continues to the next candidate;
+## only when every candidate fails does this function raise an error containing
+## the last underlying loader diagnostic.
+##
+## @param explicit_path: Optional explicit filesystem path to the native shared
+##   library file. Pass `""` (the default) to rely on `KIRANAIMG_LIB` and
+##   automatic discovery.
+## @returns Non-negative integer FFI library handle returned by `kirana.ffi.open`.
+## @raises RuntimeError: If none of the candidate paths can be opened as a valid
+##   native library for the current OS and CPU architecture.
+## @note Loaded handles are cached internally by `kirana.ffi`, so repeated calls
+##   from multiple `ImageContext` instances do not reload the shared library.
+## @see create_image_context
+## @example Automatic discovery using default search paths
+## ```kirana
+## from kiranaimg.loader import load_native
+##
+## lib = load_native()
+## print("Loaded FFI handle:", lib)
+## ```
+## @example Loading a pinned build artifact from a custom directory
+## ```kirana
+## from kiranaimg.loader import load_native
+##
+## lib = load_native("zig-out/bin/kiranaimg.dll")
+## ```
+## @example Handling missing or mismatched native binaries
+## ```kirana
+## from kiranaimg.loader import load_native
+##
+## try:
+##     lib = load_native("nonexistent/kiranaimg.dll")
+## except err:
+##     print("Fallback or exit:", err)
+## ```
 def load_native(explicit_path: str = "") -> int:
     candidates = []
     if explicit_path != "":
