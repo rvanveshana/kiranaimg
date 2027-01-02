@@ -12,6 +12,7 @@
 <a href="../../guides/topics-architecture-and-native-core/">Architecture and Native Core</a>
 <a href="../../guides/topics-linear-color-science-and-luts/">Linear Color Science and 3D-LUTs</a>
 <a href="../../guides/topics-raw-container-formats/">RAW Container Formats</a>
+<a href="../../guides/topics-studio-retouching-background-and-deblur/">Portrait Skin Correction, Background Isolation &amp; Blur Removal</a>
 <h3>Reference</h3>
 <a href="../../guides/reference-color-grading-parameters/">Color Grading Parameters Reference</a>
 <a href="../../guides/reference-exif-and-analysis-fields/">EXIF and Analysis Fields Reference</a>
@@ -187,9 +188,23 @@
 <tr>
 <td><code>apply_recipe</code></td>
 <td><code>ctx.apply_recipe(recipe: dict) -&gt; int</code></td>
-<td>Optional keys: <code>exposure</code>, <code>contrast</code>, <code>highlights</code>, <code>shadows</code>, <code>temp</code> (alias <code>warmth</code>), <code>tint</code>, <code>vibrance</code>, <code>saturation</code>, <code>clarity</code>, <code>skin_polish</code>, <code>strength</code></td>
+<td>Optional keys: <code>exposure</code>, <code>contrast</code>, <code>highlights</code>, <code>shadows</code>, <code>temp</code> (alias <code>warmth</code>), <code>tint</code>, <code>vibrance</code>, <code>saturation</code>, <code>clarity</code>, <code>skin_tone</code>, <code>skin_warmth</code>, <code>skin_brighten</code>, <code>skin_polish</code>, <code>bg_exposure</code>, <code>bg_denoise</code>, <code>bg_soften</code>, <code>bg_vibrance</code>, <code>deblur</code>, <code>deblur_radius</code>, <code>sharpen</code>, <code>strength</code></td>
 <td><code>0</code> on success, <code>-1</code> null JSON, <code>-2</code> malformed JSON / wrong field types</td>
 <td>Raises if closed. Unknown keys ignored; non-finite floats default to neutral</td>
+</tr>
+<tr>
+<td><code>set_subject_mask</code></td>
+<td><code>ctx.set_subject_mask(mask_u8_buf) -&gt; int</code></td>
+<td>Contiguous <code>u8</code> buffer of <code>width * height</code> bytes (<code>255</code> = subject, <code>0</code> = background)</td>
+<td>Loaded byte length on success, <code>-1</code> null buffer, <code>-2</code> length mismatch, <code>-3</code> OOM</td>
+<td>Raises if closed; cleared automatically on <code>decode()</code> / <code>set_rgba()</code></td>
+</tr>
+<tr>
+<td><code>clear_subject_mask</code></td>
+<td><code>ctx.clear_subject_mask() -&gt; int</code></td>
+<td>None</td>
+<td><code>0</code> on success</td>
+<td>Raises if closed; reverts <code>bg_*</code> keys to built-in auto-masking</td>
 </tr>
 <tr>
 <td><code>apply_lut3d</code></td>
@@ -263,6 +278,10 @@
 <td><code>apply_recipe</code> with malformed JSON or non-numeric field types</td>
 </tr>
 <tr>
+<td><code>&quot;null subject mask&quot;</code> / <code>&quot;subject mask size mismatch&quot;</code> / <code>&quot;subject mask allocation failed&quot;</code></td>
+<td><code>set_subject_mask</code> with null pointer, byte length != <code>w * h</code>, or OOM</td>
+</tr>
+<tr>
 <td><code>&quot;null lut buffer&quot;</code> / <code>&quot;invalid 3D-LUT buffer&quot;</code></td>
 <td><code>apply_lut3d</code> with buffer <code>&lt; 431,244</code> bytes</td>
 </tr>
@@ -276,7 +295,7 @@
 </tr>
 </tbody></table></div>
 <h2 id="complete-c-abi-symbol-table-include-kiranaimg-h">Complete C ABI Symbol Table (<code>include/kiranaimg.h</code>)</h2>
-<p>All 27 symbols below are compile-time verified 1:1 against <code>src/c_api.zig</code> by <code>zig build test</code>:</p>
+<p>All 29 symbols below are compile-time verified 1:1 against <code>src/c_api.zig</code> by <code>zig build test</code>:</p>
 <div class="table-wrap"><table><thead><tr>
 <th>C Function Signature</th>
 <th>Notes</th>
@@ -373,6 +392,14 @@
 <tr>
 <td><code>int64_t kimg_histogram_u32(void* ctx, uint8_t* out_1024_u32_bytes, size_t byte_len)</code></td>
 <td>Writes <code>4096</code> bytes (<code>4×256</code> <code>u32</code>); if <code>out == NULL</code>, returns <code>4096</code></td>
+</tr>
+<tr>
+<td><code>int64_t kimg_set_subject_mask(void* ctx, const uint8_t* mask_u8, size_t byte_len)</code></td>
+<td>Attaches an explicit <code>w × h</code> grayscale foreground matte (<code>255</code> = subject)</td>
+</tr>
+<tr>
+<td><code>int64_t kimg_clear_subject_mask(void* ctx)</code></td>
+<td>Detaches any external matte so <code>bg_*</code> recipes revert to automatic masking</td>
 </tr>
 <tr>
 <td><code>int64_t kimg_apply_recipe_json(void* ctx, const char* recipe_json)</code></td>

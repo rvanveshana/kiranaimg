@@ -12,6 +12,7 @@
 <a href="../../guides/topics-architecture-and-native-core/">Architecture and Native Core</a>
 <a href="../../guides/topics-linear-color-science-and-luts/">Linear Color Science and 3D-LUTs</a>
 <a href="../../guides/topics-raw-container-formats/">RAW Container Formats</a>
+<a href="../../guides/topics-studio-retouching-background-and-deblur/">Portrait Skin Correction, Background Isolation &amp; Blur Removal</a>
 <h3>Reference</h3>
 <a class="active" href="../../guides/reference-color-grading-parameters/">Color Grading Parameters Reference</a>
 <a href="../../guides/reference-exif-and-analysis-fields/">EXIF and Analysis Fields Reference</a>
@@ -110,11 +111,89 @@
 <td>Stage 5 (sRGB): <code>7×7</code> separable box-blur unsharp mask (<code>gain = clarity * m * 0.85</code>), weighted by $4L(1 - L)$</td>
 </tr>
 <tr>
+<td><code>&quot;bg_exposure&quot;</code></td>
+<td><code>-1.5</code> to <code>+1.5</code></td>
+<td>Clamped to <code>[-1.5, +1.5]</code>; active when `</td>
+<td>bg_exposure * m</td>
+<td>&gt; 0.01`</td>
+<td><code>0.0</code></td>
+<td>Stage 6 (subject-protected): multiplies background RGB by $2^{0.85 \cdot \text{bg\_exposure} \cdot m}$ weighted by $(1 - M_{\text{subj}})$</td>
+</tr>
+<tr>
+<td><code>&quot;bg_denoise&quot;</code></td>
+<td><code>0.0</code> to <code>+1.0</code></td>
+<td>Clamped to <code>[0.0, 1.0]</code>; active when <code>bg_denoise * m &gt; 0.01</code></td>
+<td><code>0.0</code></td>
+<td>Stage 6 (subject-protected): edge-gated radius-2 background grain suppression preserving structural lines</td>
+</tr>
+<tr>
+<td><code>&quot;bg_soften&quot;</code></td>
+<td><code>0.0</code> to <code>+1.0</code></td>
+<td>Clamped to <code>[0.0, 1.0]</code>; active when <code>bg_soften * m &gt; 0.01</code></td>
+<td><code>0.0</code></td>
+<td>Stage 6 (subject-protected): two-pass resolution-scaled Gaussian background softening (<code>up to 88%</code> mix)</td>
+</tr>
+<tr>
+<td><code>&quot;bg_vibrance&quot;</code></td>
+<td><code>-1.0</code> to <code>+1.0</code></td>
+<td>Clamped to <code>[-1.0, +1.0]</code>; active when `</td>
+<td>bg_vibrance * m</td>
+<td>&gt; 0.01`</td>
+<td><code>0.0</code></td>
+<td>Stage 6 (subject-protected): adjusts background saturation around Rec. 601 luminance</td>
+</tr>
+<tr>
+<td><code>&quot;skin_tone&quot;</code></td>
+<td><code>0.0</code> to <code>+1.0</code></td>
+<td>Clamped to <code>[0.0, 1.0]</code>; active when <code>skin_tone * m &gt; 0.01</code></td>
+<td><code>0.0</code></td>
+<td>Stage 7 (YCbCr): two-pass subject-adaptive redness &amp; hue-cast normalization weighted by smooth $P_{\text{skin}}$</td>
+</tr>
+<tr>
+<td><code>&quot;skin_warmth&quot;</code></td>
+<td><code>-1.0</code> to <code>+1.0</code></td>
+<td>Clamped to <code>[-1.0, +1.0]</code>; active when `</td>
+<td>skin_warmth * m</td>
+<td>&gt; 0.01`</td>
+<td><code>0.0</code></td>
+<td>Stage 7 (YCbCr): shifts skin $C_b$ (<code>-6.5</code>) and $C_r$ (<code>+3.5</code>) along warm-golden axis weighted by $P_{\text{skin}}$</td>
+</tr>
+<tr>
+<td><code>&quot;skin_brighten&quot;</code></td>
+<td><code>-0.5</code> to <code>+0.5</code></td>
+<td>Clamped to <code>[-0.5, +0.5]</code>; active when `</td>
+<td>skin_brighten * m</td>
+<td>&gt; 0.01`</td>
+<td><code>0.0</code></td>
+<td>Stage 7 (YCbCr): midtone-weighted skin luminance lift (<code>4Y(1-Y)</code> highlight protection)</td>
+</tr>
+<tr>
 <td><code>&quot;skin_polish&quot;</code></td>
 <td><code>0.0</code> to <code>+1.0</code></td>
 <td>Clamped to <code>[0.0, 1.0]</code>; active when <code>skin_polish * m &gt; 0.02</code> and surface <code>&gt;= 5×5</code></td>
 <td><code>0.0</code></td>
-<td>Stage 6 (sRGB): 2-row scratch <code>3×3</code> chromaticity-gated bilateral blend (<code>alpha = clamp01(eff * 0.42)</code>, neighbor L1 <code>&lt; 38</code>) + <code>65%</code> HF re-injection</td>
+<td>Stage 7 (sRGB): resolution-scaled edge-preserving bilateral filter on unmodified source + high-frequency texture re-injection</td>
+</tr>
+<tr>
+<td><code>&quot;deblur&quot;</code></td>
+<td><code>0.0</code> to <code>+1.0</code></td>
+<td>Clamped to <code>[0.0, 1.0]</code>; active when <code>deblur * m &gt; 0.01</code> and surface <code>&gt;= 5×5</code></td>
+<td><code>0.0</code></td>
+<td>Stage 8 (luminance): 4–10 iteration damped Richardson-Lucy deconvolution with noise-floor deadzone and <code>±0.24</code> ringing clamp</td>
+</tr>
+<tr>
+<td><code>&quot;deblur_radius&quot;</code></td>
+<td><code>0.8</code> to <code>3.0</code></td>
+<td>Clamped to <code>[0.8, 3.0]</code> px</td>
+<td><code>1.5</code></td>
+<td>Stage 8 (luminance): Gaussian PSF radius (<code>sigma = 0.65 + 0.45 * radius</code>) used by <code>deblur</code></td>
+</tr>
+<tr>
+<td><code>&quot;sharpen&quot;</code></td>
+<td><code>0.0</code> to <code>+1.0</code></td>
+<td>Clamped to <code>[0.0, 1.0]</code>; active when <code>sharpen * m &gt; 0.01</code></td>
+<td><code>0.0</code></td>
+<td>Stage 8 (luminance): noise-gated (<code>&gt; 0.012</code>), midtone-tapered unsharp detail recovery (<code>±0.18</code> clamp)</td>
 </tr>
 <tr>
 <td><code>&quot;strength&quot;</code></td>
@@ -132,9 +211,28 @@
 <li><strong>Shadow Lift &amp; Highlight Recovery</strong> (Rec. 709 linear luminance quadratic masks) + <strong>Soft Highlight Shoulder</strong> above <code>0.85</code> linear ($c / (1 + 0.55 \cdot \max(0, c - 0.85))$).</li>
 <li><strong>Linear → sRGB</strong> (<code>4097</code>-entry linearly interpolated comptime LUT), followed by <strong>Contrast</strong>, then <strong>Vibrance + Saturation</strong>, rounded back to <code>u8</code>.</li>
 <li><strong>Local Midtone Clarity</strong> (<code>applyClarity</code>) — separate spatial pass over the updated surface.</li>
-<li><strong>Frequency-Separation Skin Polish</strong> (<code>applyFrequencySkinPolish</code>) — separate 2-row scratch spatial pass over the updated surface.</li>
+<li><strong>Subject-Aware Background Pixel Correction</strong> (<code>subject_bg.applyBackgroundCorrection</code>) — uses attached <code>set_subject_mask()</code> matte when present or computes automatic edge-guided subject mask.</li>
+<li><strong>Studio Skin Color Correction &amp; Frequency-Separation Polish</strong> (<code>skin_studio.applySkinColorCorrection</code> + <code>skin_studio.applyFrequencySkinPolish</code>) — feathered YCbCr skin balancing followed by multi-scale texture-preserving smoothing.</li>
+<li><strong>Blur Removal &amp; Detail Sharpening</strong> (<code>deblur.applyDeblurAndSharpen</code>) — luminance-only damped Richardson-Lucy deconvolution plus noise-gated detail sharpen.</li>
 </ol>
 <p>Alpha bytes (<code>pixels[i + 3]</code>) are never modified by any stage.</p>
+<h2 id="subject-mask-attachment-api">Subject Mask Attachment API</h2>
+<div class="table-wrap"><table><thead><tr>
+<th>Method / C Symbol</th>
+<th>Parameters</th>
+<th>Behavior</th>
+</tr></thead><tbody>
+<tr>
+<td><code>set_subject_mask(mask_u8_buf)</code> / <code>kimg_set_subject_mask</code></td>
+<td><code>u8</code> buffer of length <code>width * height</code> (<code>255</code> = subject, <code>0</code> = background)</td>
+<td>Attaches an explicit foreground matte used by <code>bg_*</code> recipe keys; automatically cleared by <code>decode()</code> and <code>set_rgba()</code>. Returns byte length on success or <code>&lt; 0</code> on error.</td>
+</tr>
+<tr>
+<td><code>clear_subject_mask()</code> / <code>kimg_clear_subject_mask</code></td>
+<td>none</td>
+<td>Detaches any external matte so <code>bg_*</code> keys revert to built-in automatic subject masking. Returns <code>0</code>.</td>
+</tr>
+</tbody></table></div>
 <h2 id="built-in-studio-look-presets-apply-look">Built-in Studio Look Presets (<code>apply_look</code>)</h2>
 <p><code>ctx.apply_look(look_name, strength_pct = 80)</code> maps <code>look_name</code> (ASCII case-insensitive) to the exact recipes below with <code>strength = clamp01(strength_pct / 100.0)</code>:</p>
 <div class="table-wrap"><table><thead><tr>
@@ -294,13 +392,15 @@
 <h2 id="related-documentation">Related Documentation</h2>
 <ul>
 <li>See visual results on Hampi Vittala Temple in <a href="../../guides/tutorials-02-studio-color-grading/">Tutorial 2: Studio Color Grading</a>.</li>
+<li>Explore skin correction, background masking, and deconvolution in <a href="../../guides/topics-studio-retouching-background-and-deblur/">Portrait Skin Correction, Background Isolation &amp; Blur Removal</a>.</li>
 <li>Read the mathematical derivations in <a href="../../guides/topics-linear-color-science-and-luts/">Linear Color Science and 3D-LUTs</a>.</li>
 <li>Load external <code>.cube</code> LUT files in <a href="../../guides/how-to-apply-cube-3d-luts/">How to Apply .cube 3D-LUTs</a>.</li>
-</ul><div class="ko-mob"><a class="ko-mob-brand" href="https://rvanveshana.com" target="_blank" rel="noopener"><img class="ko-mob-logo" src="https://rvanveshana.com/assets/logos/logo1.svg" alt="RV Anveshana" loading="lazy"><div><small>SPONSORED BY</small><strong>RV Anveshana</strong></div></a><a class="ko-mob-btn" href="https://razorpay.me/@ravikiranabyadarahalli" target="_blank" rel="noopener">&hearts; Sponsor</a></div><div class="pager"><a class="pager-card" href="../../guides/topics-raw-container-formats/"><small>&larr; Previous</small><strong>RAW Container Formats</strong></a><a class="pager-card right" href="../../guides/reference-exif-and-analysis-fields/"><small>Next &rarr;</small><strong>EXIF and Analysis Fields Reference</strong></a></div><footer>Built with <a href="https://rvanveshana.github.io/kiranadoc/" target="_blank" rel="noopener">KiranaDoc</a> &middot; Author: <strong>Ravikirana Byadarahalli</strong> &middot; Sponsored by <a href="https://rvanveshana.com" target="_blank" rel="noopener"><strong>RV Anveshana</strong></a> &middot; <a href="https://github.com/rvanveshana/kiranaimg/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contribute (Code, Fixes &amp; Docs)</a> &middot; <a href="https://razorpay.me/@ravikiranabyadarahalli" target="_blank" rel="noopener">&hearts; Sponsor</a> &middot; Version latest</footer></main><nav class="toc" aria-label="On this page">
+</ul><div class="ko-mob"><a class="ko-mob-brand" href="https://rvanveshana.com" target="_blank" rel="noopener"><img class="ko-mob-logo" src="https://rvanveshana.com/assets/logos/logo1.svg" alt="RV Anveshana" loading="lazy"><div><small>SPONSORED BY</small><strong>RV Anveshana</strong></div></a><a class="ko-mob-btn" href="https://razorpay.me/@ravikiranabyadarahalli" target="_blank" rel="noopener">&hearts; Sponsor</a></div><div class="pager"><a class="pager-card" href="../../guides/topics-studio-retouching-background-and-deblur/"><small>&larr; Previous</small><strong>Portrait Skin Correction, Background Isolation &amp; Blur Removal</strong></a><a class="pager-card right" href="../../guides/reference-exif-and-analysis-fields/"><small>Next &rarr;</small><strong>EXIF and Analysis Fields Reference</strong></a></div><footer>Built with <a href="https://rvanveshana.github.io/kiranadoc/" target="_blank" rel="noopener">KiranaDoc</a> &middot; Author: <strong>Ravikirana Byadarahalli</strong> &middot; Sponsored by <a href="https://rvanveshana.com" target="_blank" rel="noopener"><strong>RV Anveshana</strong></a> &middot; <a href="https://github.com/rvanveshana/kiranaimg/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contribute (Code, Fixes &amp; Docs)</a> &middot; <a href="https://razorpay.me/@ravikiranabyadarahalli" target="_blank" rel="noopener">&hearts; Sponsor</a> &middot; Version latest</footer></main><nav class="toc" aria-label="On this page">
 <div class="toc-scroll">
 <h3>On This Page</h3>
 <a class="toc-h2" href="#apply-recipe-recipe-dict-parameter-table">apply_recipe(recipe: dict) Parameter Table</a>
 <a class="toc-h2" href="#exact-pipeline-execution-order">Exact Pipeline Execution Order</a>
+<a class="toc-h2" href="#subject-mask-attachment-api">Subject Mask Attachment API</a>
 <a class="toc-h2" href="#built-in-studio-look-presets-apply-look">Built-in Studio Look Presets (apply_look)</a>
 <a class="toc-h2" href="#33×33×33-3d-lut-specification-apply-lut3d">33×33×33 3D-LUT Specification (apply_lut3d)</a>
 <a class="toc-h2" href="#export-encoder-parameters-save-jpg-and-save-png">Export Encoder Parameters (save_jpg and save_png)</a>
