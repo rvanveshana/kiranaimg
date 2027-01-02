@@ -12,6 +12,7 @@
 <a href="../../guides/topics-architecture-and-native-core/">Architecture and Native Core</a>
 <a class="active" href="../../guides/topics-linear-color-science-and-luts/">Linear Color Science and 3D-LUTs</a>
 <a href="../../guides/topics-raw-container-formats/">RAW Container Formats</a>
+<a href="../../guides/topics-studio-retouching-background-and-deblur/">Portrait Skin Correction, Background Isolation &amp; Blur Removal</a>
 <h3>Reference</h3>
 <a href="../../guides/reference-color-grading-parameters/">Color Grading Parameters Reference</a>
 <a href="../../guides/reference-exif-and-analysis-fields/">EXIF and Analysis Fields Reference</a>
@@ -21,16 +22,17 @@
 <a href="../../api/kiranaimg/">kiranaimg</a></aside><main><nav class="breadcrumb" aria-label="Breadcrumb"><a href="../../">Home</a><span class="bc-sep">/</span><span>Topic Guides</span><span class="bc-sep">/</span><strong>Linear Color Science and 3D-LUTs</strong></nav><h1>Linear Color Science and 3D-LUTs</h1>
 <p>Why KiranaIMG performs tonal grading in IEC 61966-2-1 linear light with comptime lookup tables, how clarity and frequency-separation skin polish work, and why 6-tetrahedra 3D-LUT interpolation beats trilinear interpolation.</p>
 <p>Every pixel stored in a JPEG, PNG, or embedded camera preview is encoded with the nonlinear sRGB transfer function so 8-bit integers allocate more precision to dark tones where human vision is sensitive. Scaling or adding exposure directly on gamma-encoded sRGB values breaks optical linearity: shadows turn muddy, warm highlights shift hue, and white balance gains distort saturation.</p>
-<p><code>src/color_studio.zig</code> solves this with a deterministic 6-stage pipeline that performs physical light operations in linear space, perceptual adjustments in sRGB space, and spatial filtering in luminance / chromaticity-gated passes.</p>
-<h2 id="the-6-stage-apply-recipe-pipeline">The 6-Stage <code>apply_recipe()</code> Pipeline</h2>
+<p><code>src/color_studio.zig</code> coordinates a deterministic multi-stage pipeline that performs physical light operations in linear space, perceptual adjustments in sRGB space, subject-aware background isolation (<code>src/subject_bg.zig</code>), feathered YCbCr skin balancing &amp; polish (<code>src/skin_studio.zig</code>), and luminance-only blur removal (<code>src/deblur.zig</code>).</p>
+<h2 id="the-apply-recipe-pipeline">The <code>apply_recipe()</code> Pipeline</h2>
 <div class="mermaid-card"><div class="mermaid">flowchart LR
     In[&quot;sRGB RGBA8&quot;] --&gt; S1[&quot;1. sRGB -&gt; Linear&lt;br/&gt;256-entry Comptime LUT&quot;]
     S1 --&gt; S2[&quot;2. Exposure (2^EV) &amp;&lt;br/&gt;Temp/Tint White Balance&quot;]
     S2 --&gt; S3[&quot;3. Quadratic Shadow/Highlight&lt;br/&gt;Masks + 0.85 Shoulder&quot;]
-    S3 --&gt; S4[&quot;4. Linear -&gt; sRGB (4097 LUT)&lt;br/&gt;Contrast &amp; Skin-Safe Vibrance&quot;]
-    S4 --&gt; S5[&quot;5. Midtone Clarity&lt;br/&gt;O(1) 7x7 Separable Blur&quot;]
-    S5 --&gt; S6[&quot;6. Frequency-Separation&lt;br/&gt;Skin Polish (2-Row Scratch)&quot;]
-    S6 --&gt; Out[&quot;Graded RGBA8 Surface&quot;]</div></div>
+    S3 --&gt; S4[&quot;4. Linear -&gt; sRGB (4097 LUT)&lt;br/&gt;Contrast, Vibrance &amp; Clarity&quot;]
+    S4 --&gt; S5[&quot;5. Subject-Aware Background&lt;br/&gt;Exposure, Denoise &amp; Soften&quot;]
+    S5 --&gt; S6[&quot;6. Feathered YCbCr Skin&lt;br/&gt;Balance &amp; Multi-Scale Polish&quot;]
+    S6 --&gt; S7[&quot;7. Damped R-L Deblur &amp;&lt;br/&gt;Noise-Gated Sharpen&quot;]
+    S7 --&gt; Out[&quot;Graded RGBA8 Surface&quot;]</div></div>
 <p>All dials are scaled proportionally by the master intensity multiplier $m = \text{clamp}_{0,1}(\text{strength})$. If $m \le 0.001$ or the surface is empty, <code>applyRecipe()</code> returns immediately with zero pixel writes.</p>
 <h3 id="stage-1-comptime-iec-61966-2-1-transfer-tables">Stage 1: Comptime IEC 61966-2-1 Transfer Tables</h3>
 <p>Calling <code>powf()</code> six times per pixel dominates CPU time in naive linear-light editors. KiranaIMG precomputes both halves of the IEC 61966-2-1 transfer curve at Zig <code>comptime</code>:</p>
@@ -80,13 +82,9 @@
 </ol>
 <p>$$\Delta = (L - L_{\text{blur}}) \cdot (\text{clarity} \cdot m \cdot 0.85) \cdot 4L(1 - L) \cdot 255$$</p>
 <p>Because $4L(1 - L)$ equals <code>1.0</code> at $L = 0.5$ and drops smoothly to <code>0.0</code> at pure black ($L = 0$) and pure white ($L = 1$), positive clarity sharpens stone, fabric, and foliage texture without crushing blacks or haloing bright rims. Negative clarity produces a gentle soft-focus glow.</p>
-<h3 id="stage-6-zero-smear-frequency-separation-skin-polish-skin-polish">Stage 6: Zero-Smear Frequency-Separation Skin Polish (<code>skin_polish</code>)</h3>
-<p>When $\text{clamp}_{0,1}(\text{skin\_polish}) \cdot m &gt; 0.02$ on surfaces at least <code>5 × 5</code> pixels:</p>
-<ul>
-<li><strong>Chromaticity gate</strong>: Only pixels satisfying <code>R &gt; 85</code>, <code>G &gt; 40</code>, <code>B &gt; 20</code>, <code>R &gt; G &gt; B</code>, and <code>R - G &gt; 12</code> are processed, leaving eyes, teeth, hair, and clothing untouched.</li>
-<li><strong>2-row sliding scratch buffer</strong>: Keeps unmodified copies of <code>prev_row</code> and <code>curr_row</code> (using a 16 KB stack buffer for widths up to <code>2048 px</code>, falling back to <code>c_allocator</code> for wider frames). Every 3×3 neighborhood reads strictly unmodified source pixels — verified in <code>tests/engine_test.zig</code> to be bit-exact horizontally and vertically symmetric with zero directional smear.</li>
-<li><strong>Edge-preserving low-frequency blend + 65% HF re-injection</strong>: Averages only 3×3 neighbors whose L1 RGB distance from the center pixel is <code>&lt; 38.0</code>, then re-injects <code>65%</code> of the high-frequency detail residual <code>(orig - low_freq) * 0.65</code> blended at <code>alpha = clamp01(skin_eff * 0.42)</code>. Uneven color blotches smooth out while pores and eyelashes remain crisp.</li>
-</ul>
+<h3 id="stage-6-feathered-ycbcr-skin-correction-multi-scale-polish-skin-tone-skin-warmth-skin-brighten-skin-polish">Stage 6: Feathered YCbCr Skin Correction &amp; Multi-Scale Polish (<code>skin_tone</code>, <code>skin_warmth</code>, <code>skin_brighten</code>, <code>skin_polish</code>)</h3>
+<p><code>src/skin_studio.zig</code> replaces hard RGB skin thresholds with a smooth feathered YCbCr skin probability mask $P_{\text{skin}} \in [0, 1]$ covering light, medium, and deep skin tones plus flushed red casts. Two-pass subject-adaptive chromaticity normalization evens out redness/tint patches without altering eyes, teeth, hair, or clothing, and resolution-scaled edge-preserving bilateral filtering reads strictly from an unmodified source buffer (zero directional smear) while re-injecting high-frequency pore detail.</p>
+<p>For full diagrams and before/after visuals covering skin correction, subject-protected background processing, and Richardson-Lucy blur removal, see <a href="../../guides/studio-retouching-background-and-deblur/">Portrait Skin Correction, Background Isolation &amp; Blur Removal</a>.</p>
 <h2 id="33×33×33-tetrahedral-vs-trilinear-3d-lut-interpolation">33×33×33 Tetrahedral vs. Trilinear 3D-LUT Interpolation</h2>
 <p>A 3D color LUT quantizes the RGB unit cube into a discrete <code>33 × 33 × 33</code> lattice (<code>32</code> cells per axis). When evaluating an input pixel inside a cell $[r_0, r_0+1] \times [g_0, g_0+1] \times [b_0, b_0+1]$ with fractional offsets $(\Delta r, \Delta g, \Delta b)$:</p>
 <ul>
@@ -138,13 +136,13 @@
 </ul><div class="ko-mob"><a class="ko-mob-brand" href="https://rvanveshana.com" target="_blank" rel="noopener"><img class="ko-mob-logo" src="https://rvanveshana.com/assets/logos/logo1.svg" alt="RV Anveshana" loading="lazy"><div><small>SPONSORED BY</small><strong>RV Anveshana</strong></div></a><a class="ko-mob-btn" href="https://razorpay.me/@ravikiranabyadarahalli" target="_blank" rel="noopener">&hearts; Sponsor</a></div><div class="pager"><a class="pager-card" href="../../guides/topics-architecture-and-native-core/"><small>&larr; Previous</small><strong>Architecture and Native Core</strong></a><a class="pager-card right" href="../../guides/topics-raw-container-formats/"><small>Next &rarr;</small><strong>RAW Container Formats</strong></a></div><footer>Built with <a href="https://rvanveshana.github.io/kiranadoc/" target="_blank" rel="noopener">KiranaDoc</a> &middot; Author: <strong>Ravikirana Byadarahalli</strong> &middot; Sponsored by <a href="https://rvanveshana.com" target="_blank" rel="noopener"><strong>RV Anveshana</strong></a> &middot; <a href="https://github.com/rvanveshana/kiranaimg/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contribute (Code, Fixes &amp; Docs)</a> &middot; <a href="https://razorpay.me/@ravikiranabyadarahalli" target="_blank" rel="noopener">&hearts; Sponsor</a> &middot; Version v0.1</footer></main><nav class="toc" aria-label="On this page">
 <div class="toc-scroll">
 <h3>On This Page</h3>
-<a class="toc-h2" href="#the-6-stage-apply-recipe-pipeline">The 6-Stage apply_recipe() Pipeline</a>
+<a class="toc-h2" href="#the-apply-recipe-pipeline">The apply_recipe() Pipeline</a>
 <a class="toc-h3" href="#stage-1-comptime-iec-61966-2-1-transfer-tables">Stage 1: Comptime IEC 61966-2-1 Transfer Tables</a>
 <a class="toc-h3" href="#stage-2-physical-exposure-and-white-balance">Stage 2: Physical Exposure and White Balance</a>
 <a class="toc-h3" href="#stage-3-quadratic-shadow-highlight-recovery-and-soft-shoulder">Stage 3: Quadratic Shadow/Highlight Recovery and Soft Shoulder</a>
 <a class="toc-h3" href="#stage-4-perceptual-contrast-and-skin-protected-vibrance">Stage 4: Perceptual Contrast and Skin-Protected Vibrance</a>
 <a class="toc-h3" href="#stage-5-local-midtone-clarity-clarity">Stage 5: Local Midtone Clarity (clarity)</a>
-<a class="toc-h3" href="#stage-6-zero-smear-frequency-separation-skin-polish-skin-polish">Stage 6: Zero-Smear Frequency-Separation Skin Polish (skin_polish)</a>
+<a class="toc-h3" href="#stage-6-feathered-ycbcr-skin-correction-multi-scale-polish-skin-tone-skin-warmth-skin-brighten-skin-polish">Stage 6: Feathered YCbCr Skin Correction &amp; Multi-Scale Polish (skin_tone, skin_warmth, skin_brighten, skin_polish)</a>
 <a class="toc-h2" href="#33×33×33-tetrahedral-vs-trilinear-3d-lut-interpolation">33×33×33 Tetrahedral vs. Trilinear 3D-LUT Interpolation</a>
 <a class="toc-h2" href="#related-documentation">Related Documentation</a>
 </div>

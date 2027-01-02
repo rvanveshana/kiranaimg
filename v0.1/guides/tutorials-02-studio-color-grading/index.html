@@ -12,6 +12,7 @@
 <a href="../../guides/topics-architecture-and-native-core/">Architecture and Native Core</a>
 <a href="../../guides/topics-linear-color-science-and-luts/">Linear Color Science and 3D-LUTs</a>
 <a href="../../guides/topics-raw-container-formats/">RAW Container Formats</a>
+<a href="../../guides/topics-studio-retouching-background-and-deblur/">Portrait Skin Correction, Background Isolation &amp; Blur Removal</a>
 <h3>Reference</h3>
 <a href="../../guides/reference-color-grading-parameters/">Color Grading Parameters Reference</a>
 <a href="../../guides/reference-exif-and-analysis-fields/">EXIF and Analysis Fields Reference</a>
@@ -132,8 +133,40 @@ try:
 finally:
     ctx.close()</code></pre></div>
 <p>This two-tier pattern keeps interactive previews responsive (decoding at <code>480</code> or <code>960</code> takes a few milliseconds) while exporting full-resolution client files using the exact same recipe dictionary.</p>
+<h2 id="step-5-skin-correction-background-cleanup-blur-removal">Step 5: Skin Correction, Background Cleanup &amp; Blur Removal</h2>
+<p>Beyond exposure and color balance, <code>apply_recipe()</code> includes localized portrait, background, and optical restoration tools in the same pass:</p>
+<ul>
+<li><strong>Skin correction</strong> (<code>skin_tone</code>, <code>skin_warmth</code>, <code>skin_brighten</code>, <code>skin_polish</code>) uses a feathered YCbCr skin probability mask to balance uneven redness and soften blotches while keeping eyes, hair, and clothing untouched.</li>
+<li><strong>Background pixel correction</strong> (<code>bg_exposure</code>, <code>bg_denoise</code>, <code>bg_soften</code>, <code>bg_vibrance</code>) protects the foreground subject using either built-in automatic masking or an explicit 8-bit matte passed to <code>ctx.set_subject_mask(mask)</code>.</li>
+<li><strong>Blur removal &amp; detail recovery</strong> (<code>deblur</code>, <code>deblur_radius</code>, <code>sharpen</code>) runs luminance-only damped Richardson-Lucy deconvolution plus noise-gated sharpening to restore crisp edges on slightly soft frames without creating color fringes or bright halos.</li>
+</ul>
+<figure class="doc-figure"><img src="../../assets/background_correction_before_after.png" alt="Before and After KiranaIMG Subject-Aware Background Pixel Correction" loading="lazy"><figcaption>Before and After KiranaIMG Subject-Aware Background Pixel Correction</figcaption></figure>
+<figure class="doc-figure"><img src="../../assets/deblur_sharpen_before_after.png" alt="Before and After KiranaIMG Damped Richardson-Lucy Blur Removal and Sharpening" loading="lazy"><figcaption>Before and After KiranaIMG Damped Richardson-Lucy Blur Removal and Sharpening</figcaption></figure>
+<div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana"># kirana: language=en
+from kiranaimg import create_image_context
+
+ctx = create_image_context()
+try:
+    ctx.decode(&quot;portrait_soft.CR3&quot;, 960)
+    ctx.apply_recipe({
+        &quot;exposure&quot;: 0.15,
+        &quot;shadows&quot;: 0.25,
+        &quot;skin_tone&quot;: 0.55,
+        &quot;skin_warmth&quot;: 0.10,
+        &quot;skin_polish&quot;: 0.30,
+        &quot;bg_exposure&quot;: -0.30,
+        &quot;bg_denoise&quot;: 0.60,
+        &quot;bg_soften&quot;: 0.35,
+        &quot;deblur&quot;: 0.55,
+        &quot;deblur_radius&quot;: 1.6,
+        &quot;sharpen&quot;: 0.30
+    })
+    ctx.save_jpg(&quot;portrait_studio_enhanced.jpg&quot;, 94)
+finally:
+    ctx.close()</code></pre></div>
 <h2 id="next-steps">Next Steps</h2>
 <ul>
+<li>Explore the algorithms and visual comparisons in <a href="../../guides/topics-studio-retouching-background-and-deblur/">Portrait Skin Correction, Background Isolation &amp; Blur Removal</a>.</li>
 <li>Load external <code>.cube</code> cinema LUTs and control blend opacity in <a href="../../guides/how-to-apply-cube-3d-luts/">How to Apply .cube 3D-LUTs</a>.</li>
 <li>Dive into the transfer curves, clarity filter, and tetrahedral simplex math in <a href="../../guides/topics-linear-color-science-and-luts/">Linear Color Science and 3D-LUTs</a>.</li>
 <li>Look up exact parameter ranges, defaults, and preset tables in the <a href="../../guides/reference-color-grading-parameters/">Color Grading Parameters Reference</a>.</li>
@@ -145,6 +178,7 @@ finally:
 <a class="toc-h2" href="#step-2-golden-hour-temperature-and-skin-safe-vibrance">Step 2: Golden-Hour Temperature and Skin-Safe Vibrance</a>
 <a class="toc-h2" href="#step-3-apply-a-built-in-studio-look-preset">Step 3: Apply a Built-in Studio Look Preset</a>
 <a class="toc-h2" href="#step-4-chain-scene-metering-into-an-automatic-grade">Step 4: Chain Scene Metering Into an Automatic Grade</a>
+<a class="toc-h2" href="#step-5-skin-correction-background-cleanup-blur-removal">Step 5: Skin Correction, Background Cleanup &amp; Blur Removal</a>
 <a class="toc-h2" href="#next-steps">Next Steps</a>
 </div>
 <div class="ko-rail" data-kp-rot="6000">

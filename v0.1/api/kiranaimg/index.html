@@ -42,6 +42,7 @@ skin polish, built-in studio look presets, and 33x33x33 tetrahedral 3D-LUTs."><s
 <a href="../../guides/topics-architecture-and-native-core/">Architecture and Native Core</a>
 <a href="../../guides/topics-linear-color-science-and-luts/">Linear Color Science and 3D-LUTs</a>
 <a href="../../guides/topics-raw-container-formats/">RAW Container Formats</a>
+<a href="../../guides/topics-studio-retouching-background-and-deblur/">Portrait Skin Correction, Background Isolation &amp; Blur Removal</a>
 <h3>Reference</h3>
 <a href="../../guides/reference-color-grading-parameters/">Color Grading Parameters Reference</a>
 <a href="../../guides/reference-exif-and-analysis-fields/">EXIF and Analysis Fields Reference</a>
@@ -508,26 +509,45 @@ print(&quot;Clipped 255 counts R/G/B:&quot;, buf_get(h, 255), buf_get(h, 511), b
 </div>
 <div class="method-item" id="ImageContext.apply_recipe">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">apply_recipe</strong><span class="arg-punct">(</span><span class="arg-name">recipe</span><span class="arg-punct">: </span><span class="ty">dict</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span><a class="anchor-link" href="#ImageContext.apply_recipe" aria-label="Permalink">#</a></div>
-<div class="kdoc-summary"><p>Applies a linear-light studio color grading recipe in place on the active surface.</p>
-<p>Executes a deterministic 6-stage pipeline scaled by <code>strength</code> (<code>[0.0, 1.0]</code>, default</p>
-<p><code>1.0</code>): (1) comptime 256-entry IEC 61966-2-1 sRGB-to-linear LUT, (2) physical <code>2^EV</code></p>
-<p>exposure gain and <code>temp</code>/<code>tint</code> white balance, (3) quadratic filmic shadow/highlight</p>
-<p>recovery plus soft highlight shoulder roll-off above <code>0.85</code> linear, (4) 4097-entry</p>
-<p>interpolated linear-to-sRGB LUT with midpoint contrast and skin-protected vibrance</p>
-<p>(<code>0.45x</code> on warm skin hues) plus saturation, (5) O(1)-per-pixel 7x7 separable box-blur</p>
-<p>midtone <code>clarity</code> weighted by <code>4 * L * (1 - L)</code>, and (6) zero-smear 2-row scratch</p>
-<p>frequency-separation <code>skin_polish</code> preserving 65% high-frequency micro-texture.</p>
-<p>Unknown dictionary keys are ignored, omitted keys default to <code>0.0</code> (or <code>1.0</code> for</p>
-<p><code>strength</code>), <code>&quot;warmth&quot;</code> is accepted as an alias for <code>&quot;temp&quot;</code>, and non-finite floats</p>
-<p>fall back to their neutral defaults. Alpha values are preserved untouched.</p>
-<p>clamped to <code>[-4.0, +4.0]</code>), <code>contrast</code> (<code>-1.0..+1.0</code>), <code>highlights</code> (<code>-1.0..+1.0</code>),</p>
-<p><code>shadows</code> (<code>-1.0..+1.0</code>), <code>temp</code> or alias <code>warmth</code> (<code>-1.0..+1.0</code>), <code>tint</code></p>
+<div class="kdoc-summary"><p>Applies a linear-light studio color grading, skin, background, and deblur recipe in place.</p>
+<p>Executes a deterministic multi-stage pipeline scaled by <code>strength</code> (<code>[0.0, 1.0]</code>, default</p>
+<p><code>1.0</code>): (1) comptime 256-entry IEC 61966-2-1 sRGB-to-linear LUT, physical <code>2^EV</code> exposure,</p>
+<p>white balance, filmic shadow/highlight recovery, and highlight shoulder compression,</p>
+<p>(2) midpoint contrast and skin-protected vibrance/saturation, (3) 7x7 separable midtone</p>
+<p><code>clarity</code>, (4) subject-aware background pixel correction (<code>bg_exposure</code>, <code>bg_denoise</code>,</p>
+<p><code>bg_soften</code>, <code>bg_vibrance</code>) using either an optional <code>set_subject_mask()</code> matte or the</p>
+<p>built-in edge-guided portrait/saliency mask, (5) feathered YCbCr studio skin correction</p>
+<p>(<code>skin_tone</code>, <code>skin_warmth</code>, <code>skin_brighten</code>) and multi-scale frequency-separation</p>
+<p><code>skin_polish</code>, and (6) luminance-only damped Richardson-Lucy blur removal (<code>deblur</code>,</p>
+<p><code>deblur_radius</code>) plus noise-gated halo-free <code>sharpen</code>.</p>
+<p>Unknown dictionary keys are ignored, omitted keys default to <code>0.0</code> (<code>1.5</code> for</p>
+<p><code>deblur_radius</code>, <code>1.0</code> for <code>strength</code>), <code>&quot;warmth&quot;</code> is accepted as an alias for <code>&quot;temp&quot;</code>,</p>
+<p>and non-finite floats fall back to their neutral defaults. Alpha values are preserved.</p>
+<ul>
+<li>Tone &amp; Color: <code>exposure</code> (<code>-2.0..+2.0</code>), <code>contrast</code> (<code>-1.0..+1.0</code>), <code>highlights</code></li>
+</ul>
+<p>(<code>-1.0..+1.0</code>), <code>shadows</code> (<code>-1.0..+1.0</code>), <code>temp</code> / <code>warmth</code> (<code>-1.0..+1.0</code>), <code>tint</code></p>
 <p>(<code>-1.0..+1.0</code>), <code>vibrance</code> (<code>-1.0..+1.0</code>), <code>saturation</code> (<code>-1.0..+1.0</code>), <code>clarity</code></p>
-<p>(<code>-1.0..+1.0</code>), <code>skin_polish</code> (<code>0.0..+1.0</code>), and <code>strength</code> (<code>0.0..1.0</code>).</p>
+<p>(<code>-1.0..+1.0</code>).</p>
+<ul>
+<li>Skin &amp; Portrait: <code>skin_tone</code> (<code>0.0..+1.0</code> redness/cast balance), <code>skin_warmth</code></li>
+</ul>
+<p>(<code>-1.0..+1.0</code>), <code>skin_brighten</code> (<code>-0.5..+0.5</code>), <code>skin_polish</code> (<code>0.0..+1.0</code>).</p>
+<ul>
+<li>Background: <code>bg_exposure</code> (<code>-1.5..+1.5</code>), <code>bg_denoise</code> (<code>0.0..+1.0</code>), <code>bg_soften</code></li>
+</ul>
+<p>(<code>0.0..+1.0</code>), <code>bg_vibrance</code> (<code>-1.0..+1.0</code>).</p>
+<ul>
+<li>Blur Removal &amp; Detail: <code>deblur</code> (<code>0.0..+1.0</code>), <code>deblur_radius</code> (<code>0.8..3.0</code>, default</li>
+</ul>
+<p><code>1.5</code>), <code>sharpen</code> (<code>0.0..+1.0</code>).</p>
+<ul>
+<li>Master blend: <code>strength</code> (<code>0.0..1.0</code>, default <code>1.0</code>).</li>
+</ul>
 <p>example, wrong value types such as a string for <code>exposure</code>).</p>
 <p>independent grading previews to avoid stacking recipes unintentionally.</p></div>
 <div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
-<tr><td><code>recipe</code></td><td>Dictionary with optional numeric keys: <code>exposure</code> (<code>-2.0..+2.0</code>,</td></tr>
+<tr><td><code>recipe</code></td><td>Dictionary with optional numeric keys:</td></tr>
 </tbody></table></div></div>
 <div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success, <code>-1</code> on null JSON, or <code>-2</code> if JSON parsing fails (for</span></div>
 <div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
@@ -542,17 +562,56 @@ rc = ctx.apply_recipe({
     &quot;contrast&quot;: 0.14,
     &quot;clarity&quot;: 0.15
 })</code></pre></div></div>
-<div class="kdoc-sec"><h4>Example &mdash; Portrait polish using warmth alias and partial master strength</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;portrait.CR3&quot;, 960)
+<div class="kdoc-sec"><h4>Example &mdash; Portrait skin color correction, background cleanup, and blur removal</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.decode(&quot;portrait.CR3&quot;, 960)
 ctx.apply_recipe({
-    &quot;warmth&quot;: 0.15,
-    &quot;vibrance&quot;: 0.18,
-    &quot;skin_polish&quot;: 0.35,
-    &quot;strength&quot;: 0.75
+    &quot;skin_tone&quot;: 0.45,
+    &quot;skin_warmth&quot;: 0.12,
+    &quot;skin_polish&quot;: 0.30,
+    &quot;bg_exposure&quot;: -0.25,
+    &quot;bg_denoise&quot;: 0.50,
+    &quot;bg_soften&quot;: 0.35,
+    &quot;deblur&quot;: 0.40,
+    &quot;sharpen&quot;: 0.25
 })</code></pre></div></div>
 <div class="kdoc-sec"><h4>Example &mdash; Checking return code for malformed recipe types</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">rc = ctx.apply_recipe({&quot;exposure&quot;: &quot;not-a-number&quot;})
 if rc != 0:
     print(&quot;Invalid recipe:&quot;, ctx.last_error())</code></pre></div></div>
-<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>apply_look</code></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>set_subject_mask, clear_subject_mask, apply_look</code></div>
+</div>
+<div class="method-item" id="ImageContext.set_subject_mask">
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">set_subject_mask</strong><span class="arg-punct">(</span><span class="arg-name">mask_u8_buf</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span><a class="anchor-link" href="#ImageContext.set_subject_mask" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Attaches an explicit 8-bit grayscale foreground/subject matte for background corrections.</p>
+<p>When set, <code>bg_exposure</code>, <code>bg_denoise</code>, <code>bg_soften</code>, and <code>bg_vibrance</code> inside</p>
+<p><code>apply_recipe()</code> use this mask (<code>255</code> = foreground subject protected, <code>0</code> = background</p>
+<p>adjusted) instead of computing the built-in automatic subject mask. Ideal for pairing</p>
+<p>KiranaIMG with an ONNX portrait/salient-object segmentation model via <code>KiranaONNX</code>.</p>
+<p>Automatically cleared whenever <code>decode()</code> or <code>set_rgba()</code> replaces the working surface.</p>
+<p><code>-2</code> if the buffer length does not match <code>width() * height()</code>, or <code>-3</code> on OOM.</p></div>
+<div class="kdoc-sec"><h4>Parameters</h4><div class="table-wrap"><table class="param-table"><thead><tr><th>Parameter</th><th>Description</th></tr></thead><tbody>
+<tr><td><code>mask_u8_buf</code></td><td>Contiguous <code>u8</code> buffer of exact length <code>width() * height()</code>.</td></tr>
+</tbody></table></div></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span>Loaded mask byte length (<code>width() * height()</code>) on success, <code>-1</code> on null buffer,</span></div>
+<div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
+<li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
+</ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Protecting a custom subject mask while darkening and softening the background</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">from kirana.buffers import bytes_alloc, set as buf_set
+
+mask = bytes_alloc(ctx.width() * ctx.height())
+# Fill subject pixels with 255, background with 0
+ctx.set_subject_mask(mask)
+ctx.apply_recipe({&quot;bg_exposure&quot;: -0.4, &quot;bg_soften&quot;: 0.5, &quot;bg_denoise&quot;: 0.6})</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>clear_subject_mask, apply_recipe</code></div>
+</div>
+<div class="method-item" id="ImageContext.clear_subject_mask">
+<div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">clear_subject_mask</strong><span class="arg-punct">(</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span><a class="anchor-link" href="#ImageContext.clear_subject_mask" aria-label="Permalink">#</a></div>
+<div class="kdoc-summary"><p>Clears any attached external subject matte so background grading reverts to auto-masking.</p></div>
+<div class="kdoc-ret"><span class="ret-lbl">Returns</span> <span><code>0</code> on success.</span></div>
+<div class="kdoc-sec"><h4>Raises</h4><ul class="param-list">
+<li><code class="err-ty">RuntimeError</code> &mdash; If this <code>ImageContext</code> has already been closed.</li>
+</ul></div>
+<div class="kdoc-sec"><h4>Example &mdash; Clearing a custom matte before applying an auto-masked recipe</h4><div class="code-wrap"><span class="code-lang">kirana</span><button class="copy-btn" onclick="copyCode(this)">Copy</button><pre><code class="language-kirana">ctx.clear_subject_mask()
+ctx.apply_recipe({&quot;bg_denoise&quot;: 0.4})</code></pre></div></div>
+<div class="kdoc-see"><span class="kdoc-see-lbl">See also:</span> <code>set_subject_mask</code></div>
 </div>
 <div class="method-item" id="ImageContext.apply_lut3d">
 <div class="sig-sm"><span class="kind-pill kind-mth">METHOD</span> <span class="kw">def</span> <span class="sig-call"><strong class="sym-name">apply_lut3d</strong><span class="arg-punct">(</span><span class="arg-name">lut_f32_buf</span><span class="arg-punct">)</span></span> <span class="arr">-&gt;</span> <span class="ty">int</span><a class="anchor-link" href="#ImageContext.apply_lut3d" aria-label="Permalink">#</a></div>
