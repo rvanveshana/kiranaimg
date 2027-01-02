@@ -85,9 +85,34 @@ try:
     ctr_r = buf_get(tensor, 16 * 32 + 16)
     check(ctr_r > 1.85 and ctr_r < 2.00, "tensor center white=" + str(ctr_r))
 
-    # 3. Color grading: warmth alias + clarity + skin_polish + look preset
+    # 3. Color grading: warmth alias + clarity + skin_polish + skin/bg/deblur + look preset
     ctx.set_rgba(w, h, rgba)
-    check(ctx.apply_recipe({"exposure": 0.15, "warmth": 0.20, "clarity": 0.35, "skin_polish": 0.40}) == 0, "apply_recipe")
+    check(ctx.apply_recipe({
+        "exposure": 0.15,
+        "warmth": 0.20,
+        "clarity": 0.35,
+        "skin_polish": 0.40,
+        "skin_tone": 0.45,
+        "skin_warmth": 0.10,
+        "skin_brighten": 0.08,
+        "bg_exposure": -0.20,
+        "bg_denoise": 0.40,
+        "bg_soften": 0.25,
+        "bg_vibrance": -0.15,
+        "deblur": 0.50,
+        "deblur_radius": 1.6,
+        "sharpen": 0.30
+    }) == 0, "apply_recipe full studio pipeline")
+
+    # 3b. Explicit subject mask attachment + clear
+    mask = bytes_alloc(w * h)
+    m_idx = 0
+    while m_idx < w * h:
+        buf_set(mask, m_idx, 255 if (m_idx % w) >= 16 and (m_idx % w) < 48 else 0)
+        m_idx = m_idx + 1
+    check(ctx.set_subject_mask(mask) == w * h, "set_subject_mask")
+    check(ctx.apply_recipe({"bg_exposure": -0.3, "bg_soften": 0.4}) == 0, "apply_recipe with subject mask")
+    check(ctx.clear_subject_mask() == 0, "clear_subject_mask")
     check(ctx.apply_look("warm_film", 75) == 0, "apply_look")
 
     # 4. Temp dir PNG/JPG roundtrip + shrink-on-load decode

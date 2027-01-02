@@ -41,7 +41,9 @@ double      kimg_sharpness_roi(void* ctx, int64_t packed_roi_xywh);
 const char* kimg_analyze_scene_json(void* ctx, int64_t iso_hint);
 int64_t     kimg_histogram_u32(void* ctx, uint8_t* out_1024_u32_bytes, size_t byte_len);
 
-/* Linear-Light Studio Color Grading, Adaptive 33^3 3D-LUT & Frequency-Separation Retouch */
+/* Linear-Light Studio Color Grading, Subject/Background Masking, Skin Retouch, Deblur & 33^3 3D-LUT */
+int64_t     kimg_set_subject_mask(void* ctx, const uint8_t* mask_u8, size_t byte_len);
+int64_t     kimg_clear_subject_mask(void* ctx);
 int64_t     kimg_apply_recipe_json(void* ctx, const char* recipe_json);
 int64_t     kimg_apply_lut3d(void* ctx, const uint8_t* lut_f32_bytes, size_t byte_len);
 int64_t     kimg_apply_look(void* ctx, int64_t strength_pct, const char* look_name);

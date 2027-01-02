@@ -64,7 +64,9 @@ Stateful native imaging session owning one active `RGBA8` pixel surface (`width 
 
 | Method | Signature | Parameters & Limits | Returns | Raises / Failure Behavior |
 | :--- | :--- | :--- | :--- | :--- |
-| `apply_recipe` | `ctx.apply_recipe(recipe: dict) -> int` | Optional keys: `exposure`, `contrast`, `highlights`, `shadows`, `temp` (alias `warmth`), `tint`, `vibrance`, `saturation`, `clarity`, `skin_polish`, `strength` | `0` on success, `-1` null JSON, `-2` malformed JSON / wrong field types | Raises if closed. Unknown keys ignored; non-finite floats default to neutral |
+| `apply_recipe` | `ctx.apply_recipe(recipe: dict) -> int` | Optional keys: `exposure`, `contrast`, `highlights`, `shadows`, `temp` (alias `warmth`), `tint`, `vibrance`, `saturation`, `clarity`, `skin_tone`, `skin_warmth`, `skin_brighten`, `skin_polish`, `bg_exposure`, `bg_denoise`, `bg_soften`, `bg_vibrance`, `deblur`, `deblur_radius`, `sharpen`, `strength` | `0` on success, `-1` null JSON, `-2` malformed JSON / wrong field types | Raises if closed. Unknown keys ignored; non-finite floats default to neutral |
+| `set_subject_mask` | `ctx.set_subject_mask(mask_u8_buf) -> int` | Contiguous `u8` buffer of `width * height` bytes (`255` = subject, `0` = background) | Loaded byte length on success, `-1` null buffer, `-2` length mismatch, `-3` OOM | Raises if closed; cleared automatically on `decode()` / `set_rgba()` |
+| `clear_subject_mask` | `ctx.clear_subject_mask() -> int` | None | `0` on success | Raises if closed; reverts `bg_*` keys to built-in auto-masking |
 | `apply_lut3d` | `ctx.apply_lut3d(lut_f32_buf) -> int` | Contiguous `f32` buffer of `>= 33*33*33*3` floats (`431,244` bytes), R-fastest order | `0` on success, `-1` null buffer, `-2` buffer `< 431,244` bytes | Raises if closed |
 | `apply_look` | `ctx.apply_look(look_name: str, strength_pct: int = 80) -> int` | Case-insensitive preset (`editorial_clean`, `warm_film`, `airy_bright`, `rich_moody`, `classic_bw`, or fallback); `strength_pct` clamped `0..100` | `0` on success, `-1` null string | Raises if closed |
 | `save_png` | `ctx.save_png(path: str) -> int` | UTF-8 destination `.png` path (parent dir must exist) | `0` on success, `-1` on failure (empty surface or I/O error) | Raises if closed; check `last_error()` on `-1` |
@@ -85,13 +87,14 @@ Native calls in `src/c_api.zig` clear the error buffer on entry and populate one
 | `"null rgba buffer"` / `"rgba buffer size mismatch"` | `set_rgba` (`kimg_load_rgba`) when buffer is null or byte length != `w * h * 4` |
 | `"null output buffer"` / `"invalid target size"` / `"tensor export failed"` | `to_tensor_f32` with invalid size, empty surface, or undersized buffer |
 | `"null recipe JSON"` / `"invalid recipe JSON"` | `apply_recipe` with malformed JSON or non-numeric field types |
+| `"null subject mask"` / `"subject mask size mismatch"` / `"subject mask allocation failed"` | `set_subject_mask` with null pointer, byte length != `w * h`, or OOM |
 | `"null lut buffer"` / `"invalid 3D-LUT buffer"` | `apply_lut3d` with buffer `< 431,244` bytes |
 | `"null look name"` | `apply_look` with null look string (C callers) |
 | `"failed to save PNG"` / `"failed to save JPEG"` | `save_png` / `save_jpg` on empty surface or I/O error |
 
 ## Complete C ABI Symbol Table (`include/kiranaimg.h`)
 
-All 27 symbols below are compile-time verified 1:1 against `src/c_api.zig` by `zig build test`:
+All 29 symbols below are compile-time verified 1:1 against `src/c_api.zig` by `zig build test`:
 
 | C Function Signature | Notes |
 | :--- | :--- |
@@ -117,6 +120,8 @@ All 27 symbols below are compile-time verified 1:1 against `src/c_api.zig` by `z
 | `double kimg_sharpness_roi(void* ctx, int64_t packed_roi_xywh)` | `0` = full frame, `-1` = stored ROI, else `(x<<48)\|(y<<32)\|(w<<16)\|h` |
 | `const char* kimg_analyze_scene_json(void* ctx, int64_t iso_hint)` | 10-field scene analysis JSON |
 | `int64_t kimg_histogram_u32(void* ctx, uint8_t* out_1024_u32_bytes, size_t byte_len)` | Writes `4096` bytes (`4×256` `u32`); if `out == NULL`, returns `4096` |
+| `int64_t kimg_set_subject_mask(void* ctx, const uint8_t* mask_u8, size_t byte_len)` | Attaches an explicit `w × h` grayscale foreground matte (`255` = subject) |
+| `int64_t kimg_clear_subject_mask(void* ctx)` | Detaches any external matte so `bg_*` recipes revert to automatic masking |
 | `int64_t kimg_apply_recipe_json(void* ctx, const char* recipe_json)` | Applies JSON recipe in place; returns `0`, `-1`, or `-2` |
 | `int64_t kimg_apply_lut3d(void* ctx, const uint8_t* lut_f32_bytes, size_t byte_len)` | Applies `33^3` R-fastest `f32` LUT (`>= 431,244` bytes); returns `0`, `-1`, or `-2` |
 | `int64_t kimg_apply_look(void* ctx, int64_t strength_pct, const char* look_name)` | Applies named look preset scaled by `strength_pct` (`0..100`) |
