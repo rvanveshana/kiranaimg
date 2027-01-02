@@ -431,11 +431,11 @@ pub export fn kimg_sharpness_roi(raw: ?*anyopaque, packed_roi: i64) f64 {
 pub export fn kimg_analyze_scene_json(raw: ?*anyopaque, iso_hint: i64) [*:0]const u8 {
     const ctx: *ImgCtx = @ptrCast(@alignCast(raw orelse return "{}"));
     const s = analysis.analyzeScene(&ctx.surf, iso_hint);
-    var buf: [384]u8 = undefined;
+    var buf: [768]u8 = undefined;
     const txt = std.fmt.bufPrint(
         &buf,
-        "{{\"mean_luma\":{d:.4},\"shadow_clip_pct\":{d:.2},\"highlight_clip_pct\":{d:.2},\"backlit_score\":{d:.4},\"noise_floor\":{d:.4},\"wb_r_gain\":{d:.4},\"wb_b_gain\":{d:.4},\"suggested_ev\":{d:.4},\"suggested_shadows\":{d:.4},\"suggested_highlights\":{d:.4}}}",
-        .{ s.mean_luma, s.shadow_clip_pct, s.highlight_clip_pct, s.backlit_score, s.noise_floor, s.wb_r_gain, s.wb_b_gain, s.suggested_ev, s.suggested_shadows, s.suggested_highlights },
+        "{{\"mean_luma\":{d:.4},\"p98_luma\":{d:.4},\"shadow_clip_pct\":{d:.2},\"highlight_clip_pct\":{d:.2},\"backlit_score\":{d:.4},\"noise_floor\":{d:.4},\"wb_r_gain\":{d:.4},\"wb_b_gain\":{d:.4},\"skin_coverage\":{d:.4},\"skin_luma\":{d:.4},\"skin_cast\":{d:.4},\"suggested_ev\":{d:.4},\"suggested_shadows\":{d:.4},\"suggested_highlights\":{d:.4},\"suggested_skin_brighten\":{d:.4},\"suggested_skin_tone\":{d:.4},\"suggested_bg_exposure\":{d:.4}}}",
+        .{ s.mean_luma, s.p98_luma, s.shadow_clip_pct, s.highlight_clip_pct, s.backlit_score, s.noise_floor, s.wb_r_gain, s.wb_b_gain, s.skin_coverage, s.skin_luma, s.skin_cast, s.suggested_ev, s.suggested_shadows, s.suggested_highlights, s.suggested_skin_brighten, s.suggested_skin_tone, s.suggested_bg_exposure },
     ) catch return "{}";
     return ctx.setJson(txt);
 }

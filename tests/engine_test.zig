@@ -477,3 +477,57 @@ test "deblur and detail sharpen measurably improve sharpness on blurred edges" {
     try std.testing.expect(grad2_after > grad2_before * 1.6);
     try std.testing.expect(max_slope_after > max_slope_before + 10);
 }
+
+test "highlight-safe backlit scene analysis and bokeh-resistant subject sharpness" {
+    const a = std.testing.allocator;
+
+    // 1. Bright sunlit backlit portrait: bright white/cyan border + darker shaded warm skin center
+    var backlit = try codec.Surface.alloc(a, 128, 128);
+    defer backlit.deinit(a);
+    for (0..128) |y| {
+        for (0..128) |x| {
+            const o = (y * 128 + x) * 4;
+            const in_center = x >= 40 and x < 88 and y >= 32 and y < 96;
+            if (in_center) {
+                // Shaded warm natural skin + crisp high-contrast eye/edge detail
+                const eye = (x >= 52 and x < 76 and y >= 48 and y < 68 and (((x / 2) + (y / 2)) % 2 == 0));
+                backlit.pixels[o] = if (eye) 30 else 132;
+                backlit.pixels[o + 1] = if (eye) 24 else 90;
+                backlit.pixels[o + 2] = if (eye) 20 else 70;
+            } else {
+                // Sunlit white railing + bright ocean background (near clipping!)
+                backlit.pixels[o] = if (y < 36) 252 else 185;
+                backlit.pixels[o + 1] = if (y < 36) 252 else 235;
+                backlit.pixels[o + 2] = if (y < 36) 252 else 250;
+            }
+            backlit.pixels[o + 3] = 255;
+        }
+    }
+    const st = analysis.analyzeScene(&backlit, 125);
+    // Global EV MUST stay capped near 0 (never blow out bright background!)
+    try std.testing.expect(st.p98_luma > 0.90);
+    try std.testing.expect(st.suggested_ev <= 0.05);
+    try std.testing.expect(st.suggested_highlights < -0.10);
+    try std.testing.expect(st.suggested_bg_exposure < -0.05);
+    try std.testing.expect(st.suggested_skin_brighten > 0.02);
+    // Even natural skin should NOT get heavy blanket skin_tone shift
+    try std.testing.expect(st.suggested_skin_tone <= 0.05);
+
+    // Subject sharpness across 2/3 ROI stays high despite smooth bokeh background!
+    const sharp = analysis.sharpnessRoi(&backlit, 20, 20, 88, 88);
+    try std.testing.expect(sharp > 0.40);
+
+    // 2. Genuinely dark indoor scene with plenty of highlight headroom -> positive EV lift
+    var dark = try codec.Surface.alloc(a, 64, 64);
+    defer dark.deinit(a);
+    for (0..64 * 64) |idx| {
+        const o = idx * 4;
+        dark.pixels[o] = 52;
+        dark.pixels[o + 1] = 48;
+        dark.pixels[o + 2] = 44;
+        dark.pixels[o + 3] = 255;
+    }
+    const dst = analysis.analyzeScene(&dark, 800);
+    try std.testing.expect(dst.p98_luma < 0.30);
+    try std.testing.expect(dst.suggested_ev > 0.20);
+}
