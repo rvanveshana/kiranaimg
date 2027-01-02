@@ -53,6 +53,8 @@ test "C-ABI header kiranaimg.h matches src/c_api.zig 1:1" {
         assertMatchingSignature(@TypeOf(c_api.kimg_sharpness_roi), @TypeOf(c_hdr.kimg_sharpness_roi));
         assertMatchingSignature(@TypeOf(c_api.kimg_analyze_scene_json), @TypeOf(c_hdr.kimg_analyze_scene_json));
         assertMatchingSignature(@TypeOf(c_api.kimg_histogram_u32), @TypeOf(c_hdr.kimg_histogram_u32));
+        assertMatchingSignature(@TypeOf(c_api.kimg_set_subject_mask), @TypeOf(c_hdr.kimg_set_subject_mask));
+        assertMatchingSignature(@TypeOf(c_api.kimg_clear_subject_mask), @TypeOf(c_hdr.kimg_clear_subject_mask));
         assertMatchingSignature(@TypeOf(c_api.kimg_apply_recipe_json), @TypeOf(c_hdr.kimg_apply_recipe_json));
         assertMatchingSignature(@TypeOf(c_api.kimg_apply_lut3d), @TypeOf(c_hdr.kimg_apply_lut3d));
         assertMatchingSignature(@TypeOf(c_api.kimg_apply_look), @TypeOf(c_hdr.kimg_apply_look));
@@ -331,3 +333,147 @@ test "bilinear letterbox tensor produces smooth interpolation" {
     try std.testing.expect(f[2] < f[3]);
 }
 
+test "studio skin color correction balances redness while leaving blue background untouched" {
+    var surf = try codec.Surface.alloc(std.testing.allocator, 40, 40);
+    defer surf.deinit(std.testing.allocator);
+
+    for (0..40) |y| {
+        for (0..40) |x| {
+            const idx = (y * 40 + x) * 4;
+            if (x >= 10 and x < 30 and y >= 10 and y < 30) {
+                // Warm natural skin with an overly red cheek patch in center
+                const is_red_patch = x >= 17 and x < 23 and y >= 17 and y < 23;
+                surf.pixels[idx] = if (is_red_patch) 225 else 198;
+                surf.pixels[idx + 1] = if (is_red_patch) 115 else 148;
+                surf.pixels[idx + 2] = if (is_red_patch) 96 else 118;
+            } else {
+                // Cool blue background
+                surf.pixels[idx] = 45;
+                surf.pixels[idx + 1] = 95;
+                surf.pixels[idx + 2] = 175;
+            }
+            surf.pixels[idx + 3] = 255;
+        }
+    }
+
+    const patch_idx = (20 * 40 + 20) * 4;
+    const bg_idx = (2 * 40 + 2) * 4;
+    const red_excess_before: i32 = @as(i32, surf.pixels[patch_idx]) - @as(i32, surf.pixels[patch_idx + 1]);
+
+    color_studio.applyRecipe(&surf, .{ .skin_tone = 0.85, .skin_warmth = 0.0, .strength = 1.0 });
+
+    const red_excess_after: i32 = @as(i32, surf.pixels[patch_idx]) - @as(i32, surf.pixels[patch_idx + 1]);
+    try std.testing.expect(red_excess_after < red_excess_before - 10);
+    // Blue background pixel must remain untouched
+    try std.testing.expectEqual(@as(u8, 45), surf.pixels[bg_idx]);
+    try std.testing.expectEqual(@as(u8, 95), surf.pixels[bg_idx + 1]);
+    try std.testing.expectEqual(@as(u8, 175), surf.pixels[bg_idx + 2]);
+}
+
+test "background pixel correction isolates background from protected subject mask" {
+    const ctx = c_api.kimg_ctx_create() orelse return error.OutOfMemory;
+    defer c_api.kimg_ctx_destroy(ctx);
+
+    const w: usize = 32;
+    const h: usize = 32;
+    try std.testing.expectEqual(@as(i64, @intCast(w * h * 4)), c_api.kimg_set_dims(ctx, w, h));
+    var px: [w * h * 4]u8 = undefined;
+    var mask: [w * h]u8 = undefined;
+    for (0..h) |y| {
+        for (0..w) |x| {
+            const p = y * w + x;
+            const o = p * 4;
+            const is_subj = x >= 10 and x < 22 and y >= 10 and y < 22;
+            mask[p] = if (is_subj) 255 else 0;
+            // Background has alternating noise around 150; subject is constant 160
+            const bg_val: u8 = if ((x + y) % 2 == 0) 170 else 130;
+            const v: u8 = if (is_subj) 160 else bg_val;
+            px[o] = v;
+            px[o + 1] = v;
+            px[o + 2] = v;
+            px[o + 3] = 255;
+        }
+    }
+    try std.testing.expectEqual(@as(i64, @intCast(px.len)), c_api.kimg_load_rgba(ctx, &px, px.len));
+    try std.testing.expectEqual(@as(i64, @intCast(mask.len)), c_api.kimg_set_subject_mask(ctx, &mask, mask.len));
+    try std.testing.expectEqual(@as(i64, 0), c_api.kimg_apply_recipe_json(ctx, "{\"bg_exposure\": -0.8, \"bg_denoise\": 0.9, \"bg_soften\": 0.5}"));
+
+    var out: [w * h * 4]u8 = undefined;
+    _ = c_api.kimg_copy_rgba(ctx, &out, out.len);
+
+    // Subject center must remain untouched at 160
+    const subj_o = (16 * w + 16) * 4;
+    try std.testing.expectEqual(@as(u8, 160), out[subj_o]);
+    // Background corner must be noticeably darker than original ~150
+    const bg_o = (2 * w + 2) * 4;
+    try std.testing.expect(out[bg_o] < 120);
+    try std.testing.expectEqual(@as(i64, 0), c_api.kimg_clear_subject_mask(ctx));
+}
+
+test "deblur and detail sharpen measurably improve sharpness on blurred edges" {
+    var surf = try codec.Surface.alloc(std.testing.allocator, 64, 64);
+    defer surf.deinit(std.testing.allocator);
+
+    // Create a studio resolution target blurred by a Gaussian PSF (sigma = 1.35)
+    var raw_luma: [64 * 64]f32 = undefined;
+    for (0..64) |y| {
+        for (0..64) |x| {
+            const on = ((x / 6) + (y / 6)) % 2 == 0;
+            raw_luma[y * 64 + x] = if (on) 185.0 else 75.0;
+        }
+    }
+    const sigma: f32 = 1.35;
+    for (0..64) |y| {
+        for (0..64) |x| {
+            var sum: f32 = 0.0;
+            var wsum: f32 = 0.0;
+            var dy: isize = -3;
+            while (dy <= 3) : (dy += 1) {
+                var dx: isize = -3;
+                while (dx <= 3) : (dx += 1) {
+                    const ny: usize = @intCast(std.math.clamp(@as(isize, @intCast(y)) + dy, 0, 63));
+                    const nx: usize = @intCast(std.math.clamp(@as(isize, @intCast(x)) + dx, 0, 63));
+                    const d2: f32 = @floatFromInt(dx * dx + dy * dy);
+                    const wt = @exp(-d2 / (2.0 * sigma * sigma));
+                    sum += raw_luma[ny * 64 + nx] * wt;
+                    wsum += wt;
+                }
+            }
+            const v: u8 = @intFromFloat(@round(sum / wsum));
+            const o = (y * 64 + x) * 4;
+            surf.pixels[o] = v;
+            surf.pixels[o + 1] = v;
+            surf.pixels[o + 2] = v;
+            surf.pixels[o + 3] = 255;
+        }
+    }
+
+    // Measure RMS edge gradient energy and peak edge transition slope before/after
+    var grad2_before: f64 = 0.0;
+    var max_slope_before: i32 = 0;
+    for (4..60) |y| {
+        for (4..59) |x| {
+            const a: i32 = surf.pixels[(y * 64 + x) * 4];
+            const b: i32 = surf.pixels[(y * 64 + x + 1) * 4];
+            const d: i32 = @intCast(@abs(b - a));
+            if (d > max_slope_before) max_slope_before = d;
+            grad2_before += @as(f64, @floatFromInt(d * d));
+        }
+    }
+
+    color_studio.applyRecipe(&surf, .{ .deblur = 0.85, .deblur_radius = 1.5, .sharpen = 0.45, .strength = 1.0 });
+
+    var grad2_after: f64 = 0.0;
+    var max_slope_after: i32 = 0;
+    for (4..60) |y| {
+        for (4..59) |x| {
+            const a: i32 = surf.pixels[(y * 64 + x) * 4];
+            const b: i32 = surf.pixels[(y * 64 + x + 1) * 4];
+            const d: i32 = @intCast(@abs(b - a));
+            if (d > max_slope_after) max_slope_after = d;
+            grad2_after += @as(f64, @floatFromInt(d * d));
+        }
+    }
+    try std.testing.expect(grad2_after > grad2_before * 1.6);
+    try std.testing.expect(max_slope_after > max_slope_before + 10);
+}

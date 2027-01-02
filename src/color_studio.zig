@@ -3,6 +3,9 @@
 
 const std = @import("std");
 const Surface = @import("codec.zig").Surface;
+const skin_studio = @import("skin_studio.zig");
+const subject_bg = @import("subject_bg.zig");
+const deblur_mod = @import("deblur.zig");
 
 pub const Recipe = struct {
     exposure: f32 = 0.0, // EV [-2.0, +2.0]
@@ -15,6 +18,16 @@ pub const Recipe = struct {
     saturation: f32 = 0.0, // [-1.0, +1.0]
     clarity: f32 = 0.0, // [-1.0, +1.0] local midtone micro-contrast
     skin_polish: f32 = 0.0, // [0.0, +1.0] frequency-separation portrait smoothing
+    skin_tone: f32 = 0.0, // [0.0, +1.0] uneven skin redness/cast normalization
+    skin_warmth: f32 = 0.0, // [-1.0, +1.0] portrait skin warmth balance
+    skin_brighten: f32 = 0.0, // [-0.5, +0.5] highlight-safe skin luminance lift
+    bg_exposure: f32 = 0.0, // [-1.5, +1.5] subject-protected background exposure
+    bg_denoise: f32 = 0.0, // [0.0, +1.0] subject-protected background noise suppression
+    bg_soften: f32 = 0.0, // [0.0, +1.0] subject-protected optical background softening
+    bg_vibrance: f32 = 0.0, // [-1.0, +1.0] subject-protected background saturation balance
+    deblur: f32 = 0.0, // [0.0, +1.0] damped Richardson-Lucy blur removal
+    deblur_radius: f32 = 1.5, // [0.8, 3.0] optical blur PSF radius in pixels
+    sharpen: f32 = 0.0, // [0.0, +1.0] noise-gated detail recovery
     strength: f32 = 1.0, // [0.0, 1.0] master intensity dial
 };
 
@@ -61,6 +74,10 @@ inline fn clamp01(v: f32) f32 {
 }
 
 pub fn applyRecipe(surf: *Surface, rec: Recipe) void {
+    applyRecipeWithMask(surf, rec, null);
+}
+
+pub fn applyRecipeWithMask(surf: *Surface, rec: Recipe, external_mask: ?[]const u8) void {
     const master = clamp01(rec.strength);
     if (master <= 0.001 or surf.width == 0 or surf.height == 0) return;
 
@@ -138,9 +155,33 @@ pub fn applyRecipe(surf: *Surface, rec: Recipe) void {
         applyClarity(surf, clarity_eff);
     }
 
+    // 4. Subject-aware background pixel correction (exposure, denoise, optical soften, color)
+    const bg_exp = std.math.clamp(rec.bg_exposure, -1.5, 1.5) * master;
+    const bg_den = clamp01(rec.bg_denoise) * master;
+    const bg_soft = clamp01(rec.bg_soften) * master;
+    const bg_vib = std.math.clamp(rec.bg_vibrance, -1.0, 1.0) * master;
+    if (@abs(bg_exp) > 0.01 or bg_den > 0.01 or bg_soft > 0.01 or @abs(bg_vib) > 0.01) {
+        subject_bg.applyBackgroundCorrection(surf, external_mask, bg_exp, bg_den, bg_soft, bg_vib);
+    }
+
+    // 5. Studio skin color normalization, warmth, lift & multi-scale frequency-separation polish
+    const sk_tone = clamp01(rec.skin_tone) * master;
+    const sk_warm = std.math.clamp(rec.skin_warmth, -1.0, 1.0) * master;
+    const sk_bright = std.math.clamp(rec.skin_brighten, -0.5, 0.5) * master;
+    if (sk_tone > 0.01 or @abs(sk_warm) > 0.01 or @abs(sk_bright) > 0.01) {
+        skin_studio.applySkinColorCorrection(surf, sk_tone, sk_warm, sk_bright);
+    }
+
     const skin_eff = clamp01(rec.skin_polish) * master;
     if (skin_eff > 0.02) {
-        applyFrequencySkinPolish(surf, skin_eff);
+        skin_studio.applyFrequencySkinPolish(surf, skin_eff);
+    }
+
+    // 6. Blur removal (damped Richardson-Lucy deconvolution) & noise-gated micro-detail sharpen
+    const deb_eff = clamp01(rec.deblur) * master;
+    const shp_eff = clamp01(rec.sharpen) * master;
+    if (deb_eff > 0.01 or shp_eff > 0.01) {
+        deblur_mod.applyDeblurAndSharpen(surf, deb_eff, shp_eff, rec.deblur_radius);
     }
 }
 
@@ -211,84 +252,6 @@ fn applyClarity(surf: *Surface, amount: f32) void {
             surf.pixels[o + 1] = @intFromFloat(std.math.clamp(@round(@as(f32, @floatFromInt(surf.pixels[o + 1])) + delta), 0.0, 255.0));
             surf.pixels[o + 2] = @intFromFloat(std.math.clamp(@round(@as(f32, @floatFromInt(surf.pixels[o + 2])) + delta), 0.0, 255.0));
         }
-    }
-}
-
-/// Natural Frequency-Separation Skin Polish: evens blotchy low-frequency skin color
-/// while preserving 65% of high-frequency pore/eyelash/hair texture.
-/// Uses a two-row scratch buffer so every 3x3 neighborhood reads unmodified source pixels (zero directional smear).
-fn applyFrequencySkinPolish(surf: *Surface, strength: f32) void {
-    const w = surf.width;
-    const h = surf.height;
-    if (w < 5 or h < 5) return;
-    const row_bytes = w * 4;
-    const alpha = clamp01(strength * 0.42);
-
-    var stack_buf: [2048 * 4 * 2]u8 = undefined;
-    const use_heap = row_bytes * 2 > stack_buf.len;
-    const heap_buf: []u8 = if (use_heap) (std.heap.c_allocator.alloc(u8, row_bytes * 2) catch return) else &.{};
-    defer if (use_heap) std.heap.c_allocator.free(heap_buf);
-
-    const scratch: []u8 = if (use_heap) heap_buf else stack_buf[0 .. row_bytes * 2];
-    var prev_row = scratch[0..row_bytes];
-    var curr_row = scratch[row_bytes .. row_bytes * 2];
-
-    @memcpy(prev_row, surf.pixels[0..row_bytes]);
-    @memcpy(curr_row, surf.pixels[row_bytes .. row_bytes * 2]);
-
-    // 3x3 edge-preserving bilateral-like blend strictly on warm skin-tone pixels
-    for (1..h - 1) |y| {
-        const next_row = surf.pixels[(y + 1) * row_bytes .. (y + 2) * row_bytes];
-        const dst_row = surf.pixels[y * row_bytes .. (y + 1) * row_bytes];
-
-        for (1..w - 1) |x| {
-            const xoff = x * 4;
-            const r: f32 = @floatFromInt(curr_row[xoff]);
-            const g: f32 = @floatFromInt(curr_row[xoff + 1]);
-            const b: f32 = @floatFromInt(curr_row[xoff + 2]);
-            // Skin chromaticity gate (keeps eyes, teeth, hair, and clothing untouched)
-            if (!(r > 85.0 and g > 40.0 and b > 20.0 and r > g and g > b and (r - g) > 12.0)) continue;
-
-            var ar: f32 = 0;
-            var ag: f32 = 0;
-            var ab: f32 = 0;
-            var wsum: f32 = 0;
-
-            const src_rows = [3][]const u8{ prev_row, curr_row, next_row };
-            for (src_rows) |srow| {
-                for ([_]usize{ x - 1, x, x + 1 }) |nx| {
-                    const no = nx * 4;
-                    const nr: f32 = @floatFromInt(srow[no]);
-                    const ng: f32 = @floatFromInt(srow[no + 1]);
-                    const nb: f32 = @floatFromInt(srow[no + 2]);
-                    const diff = @abs(nr - r) + @abs(ng - g) + @abs(nb - b);
-                    if (diff < 38.0) {
-                        ar += nr;
-                        ag += ng;
-                        ab += nb;
-                        wsum += 1.0;
-                    }
-                }
-            }
-            if (wsum > 1.0) {
-                const lr = ar / wsum;
-                const lg = ag / wsum;
-                const lb = ab / wsum;
-                // Re-inject 65% of high-frequency texture so skin never looks plastic
-                const hf_r = (r - lr) * 0.65;
-                const hf_g = (g - lg) * 0.65;
-                const hf_b = (b - lb) * 0.65;
-                dst_row[xoff] = @intFromFloat(std.math.clamp(@round(r * (1.0 - alpha) + (lr + hf_r) * alpha), 0.0, 255.0));
-                dst_row[xoff + 1] = @intFromFloat(std.math.clamp(@round(g * (1.0 - alpha) + (lg + hf_g) * alpha), 0.0, 255.0));
-                dst_row[xoff + 2] = @intFromFloat(std.math.clamp(@round(b * (1.0 - alpha) + (lb + hf_b) * alpha), 0.0, 255.0));
-            }
-        }
-
-        // Advance sliding window without copying written output
-        const tmp_ptr = prev_row;
-        prev_row = curr_row;
-        curr_row = tmp_ptr;
-        @memcpy(curr_row, next_row);
     }
 }
 

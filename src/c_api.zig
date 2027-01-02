@@ -14,6 +14,7 @@ const probe_prefix_bytes: usize = 256 * 1024;
 
 const ImgCtx = struct {
     surf: codec.Surface = .{},
+    subject_mask: std.ArrayListUnmanaged(u8) = .empty,
     json_buf: std.ArrayListUnmanaged(u8) = .empty,
     err_buf: [256]u8 = @splat(0),
     io_threaded: std.Io.Threaded = undefined,
@@ -46,6 +47,7 @@ const ImgCtx = struct {
 
     fn deinit(self: *ImgCtx) void {
         self.surf.deinit(alloc);
+        self.subject_mask.deinit(alloc);
         self.json_buf.deinit(alloc);
         self.io_threaded.deinit();
         alloc.destroy(self);
@@ -179,6 +181,16 @@ const RecipeJson = struct {
     saturation: ?f32 = null,
     clarity: ?f32 = null,
     skin_polish: ?f32 = null,
+    skin_tone: ?f32 = null,
+    skin_warmth: ?f32 = null,
+    skin_brighten: ?f32 = null,
+    bg_exposure: ?f32 = null,
+    bg_denoise: ?f32 = null,
+    bg_soften: ?f32 = null,
+    bg_vibrance: ?f32 = null,
+    deblur: ?f32 = null,
+    deblur_radius: ?f32 = null,
+    sharpen: ?f32 = null,
     strength: ?f32 = null,
 };
 
@@ -281,6 +293,7 @@ pub export fn kimg_decode(raw: ?*anyopaque, max_dim: i64, path: ?[*:0]const u8) 
     };
     ctx.surf.deinit(alloc);
     ctx.surf = res.surf;
+    ctx.subject_mask.clearRetainingCapacity();
     return @intCast(ctx.surf.pixels.len);
 }
 
@@ -297,6 +310,7 @@ pub export fn kimg_set_dims(raw: ?*anyopaque, width: i64, height: i64) i64 {
     };
     ctx.surf.deinit(alloc);
     ctx.surf = new_surf;
+    ctx.subject_mask.clearRetainingCapacity();
     return @intCast(ctx.surf.pixels.len);
 }
 
@@ -433,6 +447,34 @@ pub export fn kimg_histogram_u32(raw: ?*anyopaque, out_buf: ?[*]u8, byte_len: us
     return @intCast(n);
 }
 
+pub export fn kimg_set_subject_mask(raw: ?*anyopaque, mask_u8: ?[*]const u8, byte_len: usize) i64 {
+    const ctx: *ImgCtx = @ptrCast(@alignCast(raw orelse return -1));
+    ctx.clearErr();
+    const src = mask_u8 orelse {
+        ctx.setErr("null subject mask");
+        return -1;
+    };
+    const expected = ctx.surf.width * ctx.surf.height;
+    if (expected == 0 or byte_len != expected) {
+        ctx.setErr("subject mask size mismatch");
+        return -2;
+    }
+    ctx.subject_mask.clearRetainingCapacity();
+    ctx.subject_mask.ensureTotalCapacity(alloc, byte_len) catch {
+        ctx.setErr("subject mask allocation failed");
+        return -3;
+    };
+    ctx.subject_mask.appendSliceAssumeCapacity(src[0..byte_len]);
+    return @intCast(byte_len);
+}
+
+pub export fn kimg_clear_subject_mask(raw: ?*anyopaque) i64 {
+    const ctx: *ImgCtx = @ptrCast(@alignCast(raw orelse return -1));
+    ctx.clearErr();
+    ctx.subject_mask.clearRetainingCapacity();
+    return 0;
+}
+
 pub export fn kimg_apply_recipe_json(raw: ?*anyopaque, recipe_json: ?[*:0]const u8) i64 {
     const ctx: *ImgCtx = @ptrCast(@alignCast(raw orelse return -1));
     ctx.clearErr();
@@ -458,9 +500,21 @@ pub export fn kimg_apply_recipe_json(raw: ?*anyopaque, recipe_json: ?[*:0]const 
         .saturation = finiteOr(v.saturation, 0.0),
         .clarity = finiteOr(v.clarity, 0.0),
         .skin_polish = finiteOr(v.skin_polish, 0.0),
+        .skin_tone = finiteOr(v.skin_tone, 0.0),
+        .skin_warmth = finiteOr(v.skin_warmth, 0.0),
+        .skin_brighten = finiteOr(v.skin_brighten, 0.0),
+        .bg_exposure = finiteOr(v.bg_exposure, 0.0),
+        .bg_denoise = finiteOr(v.bg_denoise, 0.0),
+        .bg_soften = finiteOr(v.bg_soften, 0.0),
+        .bg_vibrance = finiteOr(v.bg_vibrance, 0.0),
+        .deblur = finiteOr(v.deblur, 0.0),
+        .deblur_radius = finiteOr(v.deblur_radius, 1.5),
+        .sharpen = finiteOr(v.sharpen, 0.0),
         .strength = finiteOr(v.strength, 1.0),
     };
-    color_studio.applyRecipe(&ctx.surf, rec);
+    const expected = ctx.surf.width * ctx.surf.height;
+    const ext_mask: ?[]const u8 = if (expected > 0 and ctx.subject_mask.items.len == expected) ctx.subject_mask.items else null;
+    color_studio.applyRecipeWithMask(&ctx.surf, rec, ext_mask);
     return 0;
 }
 

@@ -610,32 +610,41 @@ class ImageContext:
         call_ptr_buf_i64(self.lib, "kimg_histogram_u32", self.handle, buf)
         return buf
 
-    ## Applies a linear-light studio color grading recipe in place on the active surface.
+    ## Applies a linear-light studio color grading, skin, background, and deblur recipe in place.
     ##
-    ## Executes a deterministic 6-stage pipeline scaled by `strength` (`[0.0, 1.0]`, default
-    ## `1.0`): (1) comptime 256-entry IEC 61966-2-1 sRGB-to-linear LUT, (2) physical `2^EV`
-    ## exposure gain and `temp`/`tint` white balance, (3) quadratic filmic shadow/highlight
-    ## recovery plus soft highlight shoulder roll-off above `0.85` linear, (4) 4097-entry
-    ## interpolated linear-to-sRGB LUT with midpoint contrast and skin-protected vibrance
-    ## (`0.45x` on warm skin hues) plus saturation, (5) O(1)-per-pixel 7x7 separable box-blur
-    ## midtone `clarity` weighted by `4 * L * (1 - L)`, and (6) zero-smear 2-row scratch
-    ## frequency-separation `skin_polish` preserving 65% high-frequency micro-texture.
+    ## Executes a deterministic multi-stage pipeline scaled by `strength` (`[0.0, 1.0]`, default
+    ## `1.0`): (1) comptime 256-entry IEC 61966-2-1 sRGB-to-linear LUT, physical `2^EV` exposure,
+    ## white balance, filmic shadow/highlight recovery, and highlight shoulder compression,
+    ## (2) midpoint contrast and skin-protected vibrance/saturation, (3) 7x7 separable midtone
+    ## `clarity`, (4) subject-aware background pixel correction (`bg_exposure`, `bg_denoise`,
+    ## `bg_soften`, `bg_vibrance`) using either an optional `set_subject_mask()` matte or the
+    ## built-in edge-guided portrait/saliency mask, (5) feathered YCbCr studio skin correction
+    ## (`skin_tone`, `skin_warmth`, `skin_brighten`) and multi-scale frequency-separation
+    ## `skin_polish`, and (6) luminance-only damped Richardson-Lucy blur removal (`deblur`,
+    ## `deblur_radius`) plus noise-gated halo-free `sharpen`.
     ##
-    ## Unknown dictionary keys are ignored, omitted keys default to `0.0` (or `1.0` for
-    ## `strength`), `"warmth"` is accepted as an alias for `"temp"`, and non-finite floats
-    ## fall back to their neutral defaults. Alpha values are preserved untouched.
+    ## Unknown dictionary keys are ignored, omitted keys default to `0.0` (`1.5` for
+    ## `deblur_radius`, `1.0` for `strength`), `"warmth"` is accepted as an alias for `"temp"`,
+    ## and non-finite floats fall back to their neutral defaults. Alpha values are preserved.
     ##
-    ## @param recipe: Dictionary with optional numeric keys: `exposure` (`-2.0..+2.0`,
-    ##   clamped to `[-4.0, +4.0]`), `contrast` (`-1.0..+1.0`), `highlights` (`-1.0..+1.0`),
-    ##   `shadows` (`-1.0..+1.0`), `temp` or alias `warmth` (`-1.0..+1.0`), `tint`
-    ##   (`-1.0..+1.0`), `vibrance` (`-1.0..+1.0`), `saturation` (`-1.0..+1.0`), `clarity`
-    ##   (`-1.0..+1.0`), `skin_polish` (`0.0..+1.0`), and `strength` (`0.0..1.0`).
+    ## @param recipe: Dictionary with optional numeric keys:
+    ##   - Tone & Color: `exposure` (`-2.0..+2.0`), `contrast` (`-1.0..+1.0`), `highlights`
+    ##     (`-1.0..+1.0`), `shadows` (`-1.0..+1.0`), `temp` / `warmth` (`-1.0..+1.0`), `tint`
+    ##     (`-1.0..+1.0`), `vibrance` (`-1.0..+1.0`), `saturation` (`-1.0..+1.0`), `clarity`
+    ##     (`-1.0..+1.0`).
+    ##   - Skin & Portrait: `skin_tone` (`0.0..+1.0` redness/cast balance), `skin_warmth`
+    ##     (`-1.0..+1.0`), `skin_brighten` (`-0.5..+0.5`), `skin_polish` (`0.0..+1.0`).
+    ##   - Background: `bg_exposure` (`-1.5..+1.5`), `bg_denoise` (`0.0..+1.0`), `bg_soften`
+    ##     (`0.0..+1.0`), `bg_vibrance` (`-1.0..+1.0`).
+    ##   - Blur Removal & Detail: `deblur` (`0.0..+1.0`), `deblur_radius` (`0.8..3.0`, default
+    ##     `1.5`), `sharpen` (`0.0..+1.0`).
+    ##   - Master blend: `strength` (`0.0..1.0`, default `1.0`).
     ## @returns `0` on success, `-1` on null JSON, or `-2` if JSON parsing fails (for
     ##   example, wrong value types such as a string for `exposure`).
     ## @raises RuntimeError: If this `ImageContext` has already been closed.
     ## @note Modifies the active surface in place; re-decode the source image between
     ##   independent grading previews to avoid stacking recipes unintentionally.
-    ## @see apply_look
+    ## @see set_subject_mask, clear_subject_mask, apply_look
     ## @example Exposure lift, shadow recovery, and highlight roll-off
     ## ```kirana
     ## ctx.decode("hampi_original.jpg", 960)
@@ -647,14 +656,18 @@ class ImageContext:
     ##     "clarity": 0.15
     ## })
     ## ```
-    ## @example Portrait polish using warmth alias and partial master strength
+    ## @example Portrait skin color correction, background cleanup, and blur removal
     ## ```kirana
     ## ctx.decode("portrait.CR3", 960)
     ## ctx.apply_recipe({
-    ##     "warmth": 0.15,
-    ##     "vibrance": 0.18,
-    ##     "skin_polish": 0.35,
-    ##     "strength": 0.75
+    ##     "skin_tone": 0.45,
+    ##     "skin_warmth": 0.12,
+    ##     "skin_polish": 0.30,
+    ##     "bg_exposure": -0.25,
+    ##     "bg_denoise": 0.50,
+    ##     "bg_soften": 0.35,
+    ##     "deblur": 0.40,
+    ##     "sharpen": 0.25
     ## })
     ## ```
     ## @example Checking return code for malformed recipe types
@@ -666,6 +679,46 @@ class ImageContext:
     def apply_recipe(recipe: dict) -> int:
         self._require_open()
         return call_ptr_cstr_i64(self.lib, "kimg_apply_recipe_json", self.handle, json_encode(recipe))
+
+    ## Attaches an explicit 8-bit grayscale foreground/subject matte for background corrections.
+    ##
+    ## When set, `bg_exposure`, `bg_denoise`, `bg_soften`, and `bg_vibrance` inside
+    ## `apply_recipe()` use this mask (`255` = foreground subject protected, `0` = background
+    ## adjusted) instead of computing the built-in automatic subject mask. Ideal for pairing
+    ## KiranaIMG with an ONNX portrait/salient-object segmentation model via `KiranaONNX`.
+    ## Automatically cleared whenever `decode()` or `set_rgba()` replaces the working surface.
+    ##
+    ## @param mask_u8_buf: Contiguous `u8` buffer of exact length `width() * height()`.
+    ## @returns Loaded mask byte length (`width() * height()`) on success, `-1` on null buffer,
+    ##   `-2` if the buffer length does not match `width() * height()`, or `-3` on OOM.
+    ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @see clear_subject_mask, apply_recipe
+    ## @example Protecting a custom subject mask while darkening and softening the background
+    ## ```kirana
+    ## from kirana.buffers import bytes_alloc, set as buf_set
+    ##
+    ## mask = bytes_alloc(ctx.width() * ctx.height())
+    ## # Fill subject pixels with 255, background with 0
+    ## ctx.set_subject_mask(mask)
+    ## ctx.apply_recipe({"bg_exposure": -0.4, "bg_soften": 0.5, "bg_denoise": 0.6})
+    ## ```
+    def set_subject_mask(mask_u8_buf) -> int:
+        self._require_open()
+        return call_ptr_buf_i64(self.lib, "kimg_set_subject_mask", self.handle, mask_u8_buf)
+
+    ## Clears any attached external subject matte so background grading reverts to auto-masking.
+    ##
+    ## @returns `0` on success.
+    ## @raises RuntimeError: If this `ImageContext` has already been closed.
+    ## @see set_subject_mask
+    ## @example Clearing a custom matte before applying an auto-masked recipe
+    ## ```kirana
+    ## ctx.clear_subject_mask()
+    ## ctx.apply_recipe({"bg_denoise": 0.4})
+    ## ```
+    def clear_subject_mask() -> int:
+        self._require_open()
+        return call_ptr_i64(self.lib, "kimg_clear_subject_mask", self.handle)
 
     ## Applies a `33 x 33 x 33` RGB `f32` 3D lookup table in place via tetrahedral interpolation.
     ##

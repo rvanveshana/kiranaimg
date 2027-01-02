@@ -4,19 +4,20 @@ Why KiranaIMG performs tonal grading in IEC 61966-2-1 linear light with comptime
 
 Every pixel stored in a JPEG, PNG, or embedded camera preview is encoded with the nonlinear sRGB transfer function so 8-bit integers allocate more precision to dark tones where human vision is sensitive. Scaling or adding exposure directly on gamma-encoded sRGB values breaks optical linearity: shadows turn muddy, warm highlights shift hue, and white balance gains distort saturation.
 
-`src/color_studio.zig` solves this with a deterministic 6-stage pipeline that performs physical light operations in linear space, perceptual adjustments in sRGB space, and spatial filtering in luminance / chromaticity-gated passes.
+`src/color_studio.zig` coordinates a deterministic multi-stage pipeline that performs physical light operations in linear space, perceptual adjustments in sRGB space, subject-aware background isolation (`src/subject_bg.zig`), feathered YCbCr skin balancing & polish (`src/skin_studio.zig`), and luminance-only blur removal (`src/deblur.zig`).
 
-## The 6-Stage `apply_recipe()` Pipeline
+## The `apply_recipe()` Pipeline
 
 ```mermaid
 flowchart LR
     In["sRGB RGBA8"] --> S1["1. sRGB -> Linear<br/>256-entry Comptime LUT"]
     S1 --> S2["2. Exposure (2^EV) &<br/>Temp/Tint White Balance"]
     S2 --> S3["3. Quadratic Shadow/Highlight<br/>Masks + 0.85 Shoulder"]
-    S3 --> S4["4. Linear -> sRGB (4097 LUT)<br/>Contrast & Skin-Safe Vibrance"]
-    S4 --> S5["5. Midtone Clarity<br/>O(1) 7x7 Separable Blur"]
-    S5 --> S6["6. Frequency-Separation<br/>Skin Polish (2-Row Scratch)"]
-    S6 --> Out["Graded RGBA8 Surface"]
+    S3 --> S4["4. Linear -> sRGB (4097 LUT)<br/>Contrast, Vibrance & Clarity"]
+    S4 --> S5["5. Subject-Aware Background<br/>Exposure, Denoise & Soften"]
+    S5 --> S6["6. Feathered YCbCr Skin<br/>Balance & Multi-Scale Polish"]
+    S6 --> S7["7. Damped R-L Deblur &<br/>Noise-Gated Sharpen"]
+    S7 --> Out["Graded RGBA8 Surface"]
 ```
 
 All dials are scaled proportionally by the master intensity multiplier $m = \text{clamp}_{0,1}(\text{strength})$. If $m \le 0.001$ or the surface is empty, `applyRecipe()` returns immediately with zero pixel writes.
@@ -74,13 +75,11 @@ When $|\text{clamp}(\text{clarity}, -1, 1) \cdot m| > 0.005$ on surfaces at leas
 
 Because $4L(1 - L)$ equals `1.0` at $L = 0.5$ and drops smoothly to `0.0` at pure black ($L = 0$) and pure white ($L = 1$), positive clarity sharpens stone, fabric, and foliage texture without crushing blacks or haloing bright rims. Negative clarity produces a gentle soft-focus glow.
 
-### Stage 6: Zero-Smear Frequency-Separation Skin Polish (`skin_polish`)
+### Stage 6: Feathered YCbCr Skin Correction & Multi-Scale Polish (`skin_tone`, `skin_warmth`, `skin_brighten`, `skin_polish`)
 
-When $\text{clamp}_{0,1}(\text{skin\_polish}) \cdot m > 0.02$ on surfaces at least `5 × 5` pixels:
+`src/skin_studio.zig` replaces hard RGB skin thresholds with a smooth feathered YCbCr skin probability mask $P_{\text{skin}} \in [0, 1]$ covering light, medium, and deep skin tones plus flushed red casts. Two-pass subject-adaptive chromaticity normalization evens out redness/tint patches without altering eyes, teeth, hair, or clothing, and resolution-scaled edge-preserving bilateral filtering reads strictly from an unmodified source buffer (zero directional smear) while re-injecting high-frequency pore detail.
 
-- **Chromaticity gate**: Only pixels satisfying `R > 85`, `G > 40`, `B > 20`, `R > G > B`, and `R - G > 12` are processed, leaving eyes, teeth, hair, and clothing untouched.
-- **2-row sliding scratch buffer**: Keeps unmodified copies of `prev_row` and `curr_row` (using a 16 KB stack buffer for widths up to `2048 px`, falling back to `c_allocator` for wider frames). Every 3×3 neighborhood reads strictly unmodified source pixels — verified in `tests/engine_test.zig` to be bit-exact horizontally and vertically symmetric with zero directional smear.
-- **Edge-preserving low-frequency blend + 65% HF re-injection**: Averages only 3×3 neighbors whose L1 RGB distance from the center pixel is `< 38.0`, then re-injects `65%` of the high-frequency detail residual `(orig - low_freq) * 0.65` blended at `alpha = clamp01(skin_eff * 0.42)`. Uneven color blotches smooth out while pores and eyelashes remain crisp.
+For full diagrams and before/after visuals covering skin correction, subject-protected background processing, and Richardson-Lucy blur removal, see [Portrait Skin Correction, Background Isolation & Blur Removal](studio-retouching-background-and-deblur.md).
 
 ## 33×33×33 Tetrahedral vs. Trilinear 3D-LUT Interpolation
 
