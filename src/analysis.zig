@@ -154,7 +154,7 @@ fn patchSharpness(surf: *const Surface, x0: usize, y0: usize, x1: usize, y1: usi
     const variance = @max(1.0, (sq_sum / count) - (mean * mean));
     const contrast = @sqrt(variance);
     const raw_tenengrad = (grad_sum / count) / @max(contrast, 18.0);
-    return @min(1.0, raw_tenengrad / 6.5);
+    return @min(1.0, raw_tenengrad / 1.6);
 }
 
 /// Subject-aware Tenengrad sharpness over ROI: subdivides into a 4x4 patch grid and averages
